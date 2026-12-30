@@ -31,6 +31,8 @@ export function isVectorWarrior(id) {
 
 export const vectorWarriorIds = () => Object.keys(DEFINITIONS);
 
+export const getVectorSurface = id => DEFINITIONS[id].surface;
+
 // Every part of a warrior with its drawn box (stretch applied), for tests.
 export function getVectorParts(id, weaponLength) {
   return Object.entries(partsFor(id, weaponLength)).map(([name, part]) => ({ name, part, box: authoredBox(part) }));
@@ -77,24 +79,29 @@ export function getVectorRig(id, weaponLength) {
   return rig;
 }
 
-// Bake every part to a canvas texture. Browser only.
-export function buildVectorTextures(scene, id, weaponLength) {
+// Bake every part to a canvas texture. Browser only. `attachSurface` (see
+// src/render/surfaces.js) gets each part's draw function to derive its
+// lighting data from.
+export function buildVectorTextures(scene, id, weaponLength, attachSurface) {
   for (const [name, part] of Object.entries(partsFor(id, weaponLength))) {
     const [x0, y0, x1, y1] = boxOf(part);
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil((x1 - x0) * PX_PER_UNIT);
     canvas.height = Math.ceil((y1 - y0) * PX_PER_UNIT);
-    const ctx = canvas.getContext('2d');
-    ctx.scale(PX_PER_UNIT, PX_PER_UNIT);
-    ctx.translate(-x0, -y0);
-    if (part.mirror) ctx.scale(-1, 1);
-    setStretch(part.stretch || 1);
-    setMood(DEFINITIONS[id].mood);
-    part.draw(ctx);
-    setStretch(1);
-    setMood();
+    const draw = (ctx) => {
+      ctx.scale(PX_PER_UNIT, PX_PER_UNIT);
+      ctx.translate(-x0, -y0);
+      if (part.mirror) ctx.scale(-1, 1);
+      setStretch(part.stretch || 1);
+      setMood(DEFINITIONS[id].mood);
+      part.draw(ctx);
+      setStretch(1);
+      setMood();
+    };
+    draw(canvas.getContext('2d'));
     const key = `warrior_${id}_${name}`;
     if (scene.textures.exists(key)) scene.textures.remove(key);
     scene.textures.addCanvas(key, canvas);
+    attachSurface?.(scene, key, draw, { surface: DEFINITIONS[id].surface, unit: PX_PER_UNIT });
   }
 }

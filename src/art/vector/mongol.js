@@ -328,6 +328,20 @@ function weapon(length) {
 export default {
   id: 'mongol',
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    hair: [HAIR, PLUME],
+    cloth: [DEEL, DEEL_TRIM, TROUSER, LACE, SASH, FELT],
+    lacquer: [LAMELLAR, LAM_HI],
+    iron: [IRON, IRON_HI],
+    steel: [STEEL],
+    gold: [BRASS],
+    fur: [FUR],
+    leather: [LEATHER, LEATHER_DARK, BOOT],
+    wood: [WOOD],
+    blood: [BLOOD],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

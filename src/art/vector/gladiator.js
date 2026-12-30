@@ -304,6 +304,18 @@ export default {
   id: 'gladiator',
   // Heavier, wider shadows than the kit default.
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    gold: [BRONZE, BRONZE_HI],
+    iron: [IRON, IRON_HI],
+    steel: [STEEL],
+    leather: [LEATHER, LEATHER_DARK],
+    cloth: [RED, CLOTH_TRIM],
+    wood: [WOOD],
+    blood: [BLOOD],
+    glow: [EMBER],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head, shield },
   weapon,
 };

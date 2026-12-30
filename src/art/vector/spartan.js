@@ -339,6 +339,18 @@ export default {
   id: 'spartan',
   // Hard light, deep shadow under the helm and across the bronze.
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    gold: [BRONZE, BRONZE_DARK, BRONZE_HI],
+    stone: [VERDIGRIS],
+    cloth: [CRIMSON, CRIMSON_DARK, VOID],
+    leather: [LEATHER, LEATHER_DARK],
+    hair: [HAIR, HAIR_HI],
+    steel: [STEEL],
+    bone: [BONE],
+    blood: [BLOOD],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head, shield },
   weapon,
 };

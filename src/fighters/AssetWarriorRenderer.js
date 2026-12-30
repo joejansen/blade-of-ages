@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { getFighterProfile } from '../config/fighterProfiles.js';
 import { GROUND_Y } from '../config/constants.js';
 import { getAssetRig } from '../config/assetRig.js';
+import { fx } from '../render/fxState.js';
+import { PBR } from '../render/pipelines.js';
 import { computeRigGeometry, partTransform } from './rigGeometry.js';
 
 const AURA_OFFSET_Y = -54;
@@ -54,6 +56,8 @@ const BACK_LIMB_SHADE = 0x8d8883;
 // along the lit edge of the silhouette.
 const RIM_OFFSET = { x: -0.7, y: -1.1 };
 const RIM_ALPHA = 0.55;
+// With shader lighting the form is lit for real, so the drawn rim steps back.
+const RIM_ALPHA_LIT = 0.3;
 // How far ahead of the off hand a shield is held, in rig units.
 const SHIELD_REACH = 7;
 
@@ -134,7 +138,26 @@ export class AssetWarriorRenderer {
       ? scene.add.image(0, 0, 'fx_soft').setBlendMode(Phaser.BlendModes.ADD)
         .setTint(this.profile.fx.specialGlow).setVisible(false)
       : null;
+    // A drawn shadow must not appear in the floor's reflection.
+    this.shadowGraphics.fxNoMirror = true;
     this.setDepthBase(this.depthBase);
+    this.unwatchFx = fx.watch(on => this.#setLit(on));
+  }
+
+  #setLit(on) {
+    this.rimAlpha = on ? RIM_ALPHA_LIT : RIM_ALPHA;
+    for (const [slot, img] of Object.entries(this.parts)) {
+      if (on) img.setPipeline(PBR);
+      else img.resetPipeline();
+      this.rims[slot]?.setAlpha(this.rimAlpha * (slot.startsWith('back_') ? 0.5 : 1));
+    }
+  }
+
+  // Everything a mirror should show, for scenes that choose what reflects.
+  markReflected() {
+    const shown = [...Object.values(this.parts), ...Object.values(this.rims), this.trailGraphics, this.glowGraphics, this.auraImage];
+    for (const object of shown) if (object) object.fxMirror = true;
+    return this;
   }
 
   setDepthBase(base) {
@@ -163,7 +186,7 @@ export class AssetWarriorRenderer {
   setAlpha(alpha) {
     for (const [slot, img] of Object.entries(this.parts)) {
       img.setAlpha(alpha);
-      this.rims[slot]?.setAlpha(alpha * RIM_ALPHA * (slot.startsWith('back_') ? 0.5 : 1));
+      this.rims[slot]?.setAlpha(alpha * this.rimAlpha * (slot.startsWith('back_') ? 0.5 : 1));
     }
     this.faceGraphics.setAlpha(alpha);
     this.shadowGraphics.setAlpha(alpha);
@@ -490,6 +513,7 @@ export class AssetWarriorRenderer {
   }
 
   destroy() {
+    this.unwatchFx();
     for (const img of Object.values(this.parts)) {
       img?.destroy();
     }

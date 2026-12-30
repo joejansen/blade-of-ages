@@ -39,7 +39,11 @@ export class CharacterSelectScene extends Phaser.Scene {
     fadeIn(this);
     this.backdrop = new Backdrop(this, WARRIORS[0].arena, {
       grade: { saturation: -0.9, brightness: 0.36, contrast: 0.2 },
+      groundY: SHOWCASE_GROUND,
     });
+    SHOWCASE_X.forEach((x, p) => this.stageFX.addLight({
+      x: x + (p === 0 ? -130 : 130), y: SHOWCASE_GROUND - 240, z: 60, color: PLAYER_COLORS[p], radius: 440, intensity: 1.5,
+    }));
     addHeader(this, this.mode === '1p' ? 'SINGLE WARRIOR' : 'DUAL WARRIORS', 'CHOOSE YOUR WARRIOR', 74);
 
     this.tiles = WARRIORS.map((w, i) => this.createTile(w, i));

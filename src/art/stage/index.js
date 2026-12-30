@@ -49,17 +49,20 @@ export const LANE = { x0: 230, x1: 1050, top: 556 };
 const W0 = -FG_MARGIN;
 const W1 = GAME_WIDTH + FG_MARGIN;
 const BOTTOM = GAME_HEIGHT + FG_MARGIN;
+// Where the ground nearest the camera begins. Everything between it and the
+// horizon is open floor, which is what shows the fighters' reflections.
+const NEAR_GROUND = 670;
 
 // Positions are screen pixels at rest. The fight camera usually sits pushed
 // in (~1.16x), which shows about x 90-1190 and down to y ~690, so props are
-// kept inside that frame: the near ground starts ~50px under the fighters'
+// kept inside that frame: the near ground starts 90px under the fighters'
 // feet (GROUND_Y 580) and edge props stand inside x ~100-230 / 1050-1180.
 const STAGES = {
   castle: {
     horizon: 545,
     foreground(ctx) {
       const stone = '#8a8478';
-      lip(ctx, { x0: W0, x1: W1, top: 632, bottom: BOTTOM, color: '#5c564c', seed: 11 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#5c564c', seed: 11 });
       spear(ctx, { x: 196, y: 560, angle: -8, len: 200 });
       spear(ctx, { x: 220, y: 560, angle: -2, len: 220 });
       block(ctx, { x: 130, y: 690, w: 200, h: 140, stone, seed: 2 });
@@ -76,8 +79,8 @@ const STAGES = {
     horizon: 500,
     foreground(ctx) {
       const wood = '#6a3a22';
-      lip(ctx, { x0: W0, x1: W1, top: 634, bottom: BOTTOM, color: '#4a2a1a', seed: 3, roll: 3 });
-      beam(ctx, { x0: W0, x1: W1, y: 678, h: 26, color: '#5a3020', seed: 2 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#4a2a1a', seed: 3, roll: 3 });
+      beam(ctx, { x0: W0, x1: W1, y: 706, h: 26, color: '#5a3020', seed: 2 });
       beam(ctx, { x0: W0, x1: 225, y: 566, h: 16, color: wood, seed: 4 });
       beam(ctx, { x0: 1055, x1: W1, y: 566, h: 16, color: wood, seed: 5 });
       post(ctx, { x: 215, y: 650, w: 24, h: 110, color: wood });
@@ -95,11 +98,14 @@ const STAGES = {
       barrel(ctx, { x: 150, y: 642, w: 76, h: 110 });
       post(ctx, { x: 1130, y: 642, w: 34, h: 180, color: '#5a3a22' });
       rope(ctx, { x: 1080, y: 644, r: 30 });
+      // A shield and a coil dropped on the deck in front of the fight.
+      shield(ctx, { x: 700, y: 668, r: 46, turn: 0.7, tilt: 14, color: '#a83a2a', rim: '#5a4630' });
+      rope(ctx, { x: 480, y: 660, r: 32 });
       // The gunwale nearest the camera, hung with shields.
-      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: 128, color: '#5a3a22', seed: 2 });
+      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: BOTTOM - NEAR_GROUND, color: '#5a3a22', seed: 2 });
       const faces = ['#a83a2a', '#c8a040', '#3a5a8a', '#e0d8c0', '#4a6a3a'];
       for (let i = 0, x = 60; x < W1; x += 170, i++) {
-        shield(ctx, { x, y: 664, r: 40, turn: 1, color: faces[i % faces.length], rim: '#5a4630' });
+        shield(ctx, { x, y: 706, r: 40, turn: 1, color: faces[i % faces.length], rim: '#5a4630' });
       }
     },
   },
@@ -107,7 +113,7 @@ const STAGES = {
     horizon: 490,
     foreground(ctx) {
       const stone = '#c8b890';
-      lip(ctx, { x0: W0, x1: W1, top: 634, bottom: BOTTOM, color: '#8a6a42', seed: 7 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#8a6a42', seed: 7 });
       column(ctx, { x: 150, y: 690, w: 88, h: 300, stone, seed: 3 });
       column(ctx, { x: 1135, y: 690, w: 80, h: 210, stone, seed: 9 });
       shield(ctx, { x: 214, y: 668, r: 44, color: '#a83a2a', rim: '#b08a3e' });
@@ -120,7 +126,7 @@ const STAGES = {
     horizon: 470,
     foreground(ctx) {
       const grass = '#6a8a3a';
-      lip(ctx, { x0: W0, x1: W1, top: 634, bottom: BOTTOM, color: '#56662e', seed: 5 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#56662e', seed: 5 });
       wheel(ctx, { x: 150, y: 690, r: 70 });
       tuft(ctx, { x: 90, y: 672, h: 230, color: grass, seed: 2, count: 11, spread: 1.2 });
       rock(ctx, { x: 1160, y: 690, w: 210, h: 190, color: '#7a7a6a', seed: 6 });
@@ -135,7 +141,7 @@ const STAGES = {
     horizon: 470,
     foreground(ctx) {
       const red = '#8a4a36';
-      lip(ctx, { x0: W0, x1: W1, top: 632, bottom: BOTTOM, color: '#5a3c2c', seed: 3 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#5a3c2c', seed: 3 });
       spear(ctx, { x: 205, y: 650, angle: -10, len: 230 });
       rock(ctx, { x: 120, y: 690, w: 220, h: 330, color: red, seed: 3 });
       shield(ctx, { x: 214, y: 666, r: 46 });
@@ -158,15 +164,15 @@ const STAGES = {
       post(ctx, { x: 1068, y: 642, w: 36, h: 80, color: '#4a3422' });
       post(ctx, { x: 330, y: 642, w: 34, h: 70, color: '#4a3422' });
       rope(ctx, { x: 920, y: 646, r: 32 });
-      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: 128, color: '#5a3e26', seed: 6 });
-      beam(ctx, { x0: W0, x1: W1, y: BOTTOM - 64, h: 10, color: wood, seed: 7 });
+      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: BOTTOM - NEAR_GROUND, color: '#5a3e26', seed: 6 });
+      beam(ctx, { x0: W0, x1: W1, y: BOTTOM - 44, h: 10, color: wood, seed: 7 });
     },
   },
   savanna: {
     horizon: 450,
     foreground(ctx) {
       const grass = '#b0904a';
-      lip(ctx, { x0: W0, x1: W1, top: 634, bottom: BOTTOM, color: '#6a4a2a', seed: 9 });
+      lip(ctx, { x0: W0, x1: W1, top: NEAR_GROUND, bottom: BOTTOM, color: '#6a4a2a', seed: 9 });
       rock(ctx, { x: 1110, y: 690, w: 110, h: 230, color: '#8a5a34', seed: 9 });
       rock(ctx, { x: 175, y: 690, w: 120, h: 110, color: '#7a5a3a', seed: 4 });
       tuft(ctx, { x: 80, y: 672, h: 240, color: grass, seed: 3, count: 11, spread: 1.2 });
@@ -185,7 +191,7 @@ const STAGES = {
       block(ctx, { x: 1140, y: 642, w: 150, h: 88, stone, seed: 4, carved: true });
       fronds(ctx, { x: 110, y: 620, len: 240, color: leaf, angles: [-50, -25, 0, 20], seed: 2 });
       fronds(ctx, { x: 1170, y: 626, len: 240, color: '#4a8a40', angles: [-20, 0, 25, 50], seed: 5 });
-      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: 132, color: '#6a6a52', seed: 3 });
+      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: BOTTOM - NEAR_GROUND, color: '#6a6a52', seed: 3 });
       fronds(ctx, { x: 640, y: 646, len: 96, color: leaf, angles: [-50, -20, 20, 50], seed: 7 });
     },
   },
@@ -197,7 +203,7 @@ const STAGES = {
       crate(ctx, { x: 1170, y: 642, w: 140, h: 120, wood: '#6a7078' });
       post(ctx, { x: 150, y: 642, w: 50, h: 104, color: steel });
       post(ctx, { x: 205, y: 642, w: 44, h: 84, color: steel });
-      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: 126, color: '#3c4046', seed: 4 });
+      beam(ctx, { x0: W0, x1: W1, y: BOTTOM, h: BOTTOM - NEAR_GROUND, color: '#3c4046', seed: 4 });
       chock(ctx, { x: 330, y: 644 });
       chock(ctx, { x: 960, y: 644 });
     },
@@ -220,14 +226,25 @@ export function drawForeground(ctx, id) {
   }
 }
 
+// What the props' ironwork is made of; everything else is stone, wood or leaf.
+export const FOREGROUND_SURFACE = {
+  iron: ['#4a4a4e', '#7b7f86'],
+  gold: ['#a8823a', '#b08a3e', '#6f5426'],
+  paintedSteel: ['#5a5e64', '#4a4e54', '#6a7078', '#3c4046', '#d8b030'],
+};
+
+// Draw the foreground into the context of a texture that covers FG_BOX.
+export function drawForegroundTexture(ctx, id) {
+  ctx.translate(-FG_BOX[0], -FG_BOX[1]);
+  drawForeground(ctx, id);
+}
+
 // Bake the foreground to a canvas texture covering FG_BOX. Browser only.
 export function buildForegroundTexture(scene, id, key) {
   const [x0, y0, x1, y1] = FG_BOX;
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const tex = scene.textures.createCanvas(key, x1 - x0, y1 - y0);
-  const ctx = tex.getContext();
-  ctx.translate(-x0, -y0);
-  drawForeground(ctx, id);
+  drawForegroundTexture(tex.getContext(), id);
   tex.refresh();
   return key;
 }

@@ -18,6 +18,7 @@ export class TitleScene extends Phaser.Scene {
 
     new Backdrop(this, 'castle', {
       grade: { saturation: -0.85, brightness: 0.5, contrast: 0.25, tint: [1.0, 0.92, 0.88] },
+      groundY: GAME_HEIGHT - 60,
     });
 
     // Two warriors from different ages squaring off across the title.
@@ -103,6 +104,7 @@ export class TitleScene extends Phaser.Scene {
   // A coloured pool of light at a fighter's feet: separates the figure from
   // the graded backdrop and tags the side.
   addRimLight(x, groundY, color) {
+    this.stageFX.addLight({ x: x + (x < GAME_WIDTH / 2 ? -150 : 150), y: groundY - 300, z: 60, color, radius: 520, intensity: 1.6 });
     const pool = this.add.image(x, groundY, 'fx_soft').setDepth(5)
       .setScale(7, 1.6).setTint(color).setAlpha(0.28).setBlendMode(Phaser.BlendModes.ADD);
     const glow = this.add.image(x, groundY - 170, 'fx_soft').setDepth(4)

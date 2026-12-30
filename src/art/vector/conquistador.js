@@ -290,6 +290,16 @@ function weapon(length) {
 export default {
   id: 'conquistador',
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    hair: [HAIR],
+    steel: [PLATE, PLATE_HI, BLADE, BLADE_HI],
+    gold: [GOLD, GOLD_HI],
+    cloth: [CLOTH, HOSE, CRIMSON, LINEN],
+    leather: [LEATHER, LEATHER_MID],
+    blood: [BLOOD],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

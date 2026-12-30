@@ -20,6 +20,8 @@ import {
 } from '../config/constants.js';
 
 const S = FIGHTER_SCALE;
+// The first round is fought in the dry; the weather breaks for the second.
+const RAIN_FROM_ROUND = 2;
 const START_X = [370, GAME_WIDTH - 370];
 const NO_INPUT = Object.freeze({});
 
@@ -266,6 +268,7 @@ export class FightScene extends Phaser.Scene {
     this.arenaRenderer.setDim(0.6, 120);
     this.cameraRig.focus(fighter.x + fighter.dir * 60 * S, fighter.y - 65 * S, 1.22, 380);
     this.cameras.main.flash(90, 255, 220, 160);
+    this.stageFX?.flash(fighter.x, fighter.y - 60 * S, fighter.profile.fx.specialGlow, { radius: 560, intensity: 1.5, duration: 620 });
     const burst = this.add.image(fighter.x, fighter.y - 60 * S, 'fx_ring').setDepth(11)
       .setBlendMode(Phaser.BlendModes.ADD).setTint(fighter.profile.fx.specialGlow).setScale(0.3 * S);
     this.tweens.add({ targets: burst, scale: 3.2 * S, alpha: 0, duration: 500, ease: 'Cubic.easeOut', onComplete: () => burst.destroy() });
@@ -309,6 +312,7 @@ export class FightScene extends Phaser.Scene {
     this.fighter1.resetForRound(START_X[0], true);
     this.fighter2.resetForRound(START_X[1], false);
     this.hudScene.hud?.resetRound();
+    this.arenaRenderer.setRain(this.currentRound >= RAIN_FROM_ROUND);
 
     if (this.aiController) {
       this.aiController.reset();

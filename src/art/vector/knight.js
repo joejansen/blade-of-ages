@@ -336,6 +336,17 @@ export default {
   id: 'knight',
   // Cold, heavy shadows on dark steel.
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    steel: [STEEL, STEEL_DARK, STEEL_HI, BLADE],
+    mail: [MAIL, MAIL_HI],
+    gold: [GOLD, GOLD_HI],
+    leather: [LEATHER, LEATHER_DARK],
+    cloth: [BLUE, BLUE_DARK],
+    stone: [RUST],
+    blood: [BLOOD],
+    glow: [ICE],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

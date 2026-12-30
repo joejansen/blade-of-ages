@@ -353,6 +353,18 @@ export default {
   id: 'samurai',
   // Deep shadows so the lacquer reads as black with a thin sheen.
   mood: { shadow: 0.5, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    lacquer: [LACQUER, LACQUER_HI, CRIMSON, CRIMSON_HI, MENPO],
+    gold: [GOLD, GOLD_HI],
+    steel: [STEEL],
+    cloth: [LACE, CLOTH, CLOTH_DARK, SLEEVE, TABI, STRAW, STRAW_DARK],
+    leather: [GLOVE, RAYSKIN],
+    bone: [TOOTH],
+    hair: [WHISKER],
+    blood: [BLOOD],
+    glow: [EMBER],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

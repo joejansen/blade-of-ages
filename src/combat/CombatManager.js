@@ -213,6 +213,7 @@ export class CombatManager {
     const scene = this.scene;
     const ADD = Phaser.BlendModes.ADD;
     const k = S * 0.7;
+    scene.stageFX?.flash(x, y, 0xffc890, { radius: isBig ? 460 : 320, intensity: isBig ? 1.3 : 0.8, duration: isBig ? 260 : 170 });
 
     const flash = scene.add.image(x, y, 'fx_soft').setDepth(21).setBlendMode(ADD)
       .setScale((isBig ? 2 : 1.3) * k).setAlpha(0.9);
@@ -279,6 +280,7 @@ export class CombatManager {
     const ADD = Phaser.BlendModes.ADD;
     const k = S * 0.8 * (strong ? 1.5 : 1);
     const count = strong ? 18 : 9;
+    scene.stageFX?.flash(x, y, 0xbfe0ff, { radius: strong ? 500 : 320, intensity: strong ? 1.6 : 0.9, duration: strong ? 320 : 170 });
     for (let i = 0; i < count; i++) {
       const a = -Math.PI / 2 + (dir > 0 ? -0.6 : 0.6) + (Math.random() - 0.5) * (strong ? 3.4 : 1.8);
       const speed = (160 + Math.random() * 160) * k;

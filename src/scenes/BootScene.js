@@ -5,6 +5,9 @@ import { PART_TARGET_HEIGHT } from '../fighters/AssetWarriorRenderer.js';
 import { PALETTE, displayText, bodyText } from '../ui/theme.js';
 import { isVectorWarrior, vectorWarriorIds, buildVectorTextures } from '../art/vector/index.js';
 import { SoundManager, SOUND_KEYS } from '../audio/SoundManager.js';
+import { installPipelines } from '../render/pipelines.js';
+import { attachDrawnSurface } from '../render/surfaces.js';
+import { fx } from '../render/fxState.js';
 
 const WARRIORS = ['knight', 'samurai', 'viking', 'gladiator', 'mongol',
                    'spartan', 'pirate', 'zulu', 'conquistador', 'seal'];
@@ -67,9 +70,14 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     SoundManager.installMasterBus(this.sound);
+    installPipelines(this.game);
+    // F2 compares the shader look with the plain one, in any scene.
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'F2' && !event.repeat) fx.toggle();
+    });
     let missing = 0;
     for (const warrior of vectorWarriorIds()) {
-      buildVectorTextures(this, warrior, getFighterProfile(warrior).trail.renderedWeaponLength);
+      buildVectorTextures(this, warrior, getFighterProfile(warrior).trail.renderedWeaponLength, attachDrawnSurface);
     }
     for (const warrior of WARRIORS) {
       if (isVectorWarrior(warrior)) continue;
@@ -152,6 +160,12 @@ export class BootScene extends Phaser.Scene {
       g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 64, 64);
+    });
+
+    // Near-black, for a floor with nothing behind it to reflect.
+    this.canvasTexture('fx_ink', 4, 4, (ctx) => {
+      ctx.fillStyle = '#0a0908';
+      ctx.fillRect(0, 0, 4, 4);
     });
 
     // Hard-cored spark streak, horizontal; rotate to travel direction.

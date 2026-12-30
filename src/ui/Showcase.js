@@ -25,6 +25,7 @@ export class Showcase {
       this.renderer = null;
       return;
     }
+    this.renderer.markReflected();
     this.state = opts.state || 'idle';
     this.elapsed = Math.random() * 1000;
     this.nextFlourish = 1800 + Math.random() * 2200;
