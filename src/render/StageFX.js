@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, GROUND_Y } from '../config/constants.js';
 import { fx } from './fxState.js';
+import { DEFAULT_RAIN_COLOR } from './looks.js';
 import { MAX_LIGHTS } from './shaders/common.js';
 import { FLOOR, ATMOSPHERE, GRADE, MIRROR } from './pipelines.js';
 
@@ -65,7 +66,7 @@ export class StageFX {
     this.env = {
       sky: look.sky, ground: look.ground,
       keyDir: normalize(look.key.dir), keyColor: look.key.color,
-      rainColor: look.rainColor ?? [0.6, 0.7, 0.85],
+      rainColor: look.rainColor ?? DEFAULT_RAIN_COLOR,
       slant: look.slant ?? 0.16, rainRect: look.rainRect ?? [-200, -200, GAME_WIDTH + 200, GAME_HEIGHT + 200],
       fog: look.fog, shaft: look.shaft ?? [0, 0, 0, 0],
     };

@@ -155,7 +155,7 @@ export class AssetWarriorRenderer {
 
   // Everything a mirror should show, for scenes that choose what reflects.
   markReflected() {
-    const shown = [...Object.values(this.parts), ...Object.values(this.rims), this.trailGraphics, this.glowGraphics, this.auraImage];
+    const shown = [...Object.values(this.parts), ...Object.values(this.rims), this.faceGraphics, this.trailGraphics, this.glowGraphics, this.auraImage];
     for (const object of shown) if (object) object.fxMirror = true;
     return this;
   }

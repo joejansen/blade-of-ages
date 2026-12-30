@@ -255,9 +255,17 @@ export function installPipelines(game) {
     renderer.pipelines.add(ATMOSPHERE, new AtmospherePipeline(game));
     renderer.pipelines.addPostPipeline(MIRROR, MirrorPipeline);
     renderer.pipelines.addPostPipeline(GRADE, GradePipeline);
-    // Post pipelines compile when a camera first uses them; compile once now
-    // so a driver that rejects a shader is caught here and not mid-game.
-    for (const name of [MIRROR, GRADE]) renderer.pipelines.getPostPipeline(name).destroy();
+    // Phaser compiles a post pipeline when a camera first draws with it.
+    // Compile a throwaway of each now, so a driver that rejects a shader is
+    // caught here and not in the middle of a frame.
+    for (const name of [MIRROR, GRADE]) {
+      const trial = renderer.pipelines.getPostPipeline(name);
+      try {
+        trial.bootFX();
+      } finally {
+        trial.destroy();
+      }
+    }
     fx.init(true);
   } catch (error) {
     console.warn('Shader look unavailable, using the plain renderer.', error);

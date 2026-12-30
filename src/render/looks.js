@@ -19,6 +19,8 @@ const grade = over => ({
   shadows: [1, 1, 1], lights: [1, 1, 1], ...over,
 });
 
+export const DEFAULT_RAIN_COLOR = [0.6, 0.7, 0.85];
+
 export const LOOKS = {
   castle: {
     sky: [0.5, 0.58, 0.8], ground: [0.34, 0.24, 0.17],
@@ -93,6 +95,17 @@ export const LOOKS = {
 };
 
 export const getLook = id => LOOKS[id] ?? LOOKS.castle;
+
+// The same rain for the plain look, as particle layers: `near` falls in front
+// of the fighters, `every` is the ms between drops, `clip` the opening an
+// indoor arena sees it through.
+export function plainRain(look) {
+  if (!look.rain) return [];
+  const [r, g, b] = (look.rainColor ?? DEFAULT_RAIN_COLOR).map(v => Math.round(255 * Math.min(1, v) ** (1 / 2.2)));
+  const color = (r << 16) | (g << 8) | b;
+  const far = { near: false, color, every: 8 / look.rain, clip: look.indoors ? look.rainRect : null };
+  return look.indoors ? [far] : [far, { near: true, color, every: 40 / look.rain, clip: null }];
+}
 
 // Menus: the same place, quieter, and graded so type stays crisp.
 export function menuLook(id) {

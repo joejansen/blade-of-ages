@@ -37,7 +37,7 @@ Standing lights (braziers, lanterns, torches, floodlights) are drawn at the back
 - `StageFX.js` is the per-scene controller (`scene.stageFX`): lights, `flash()` for hits and specials, the mirrored camera behind the floor reflections, and the grade. Set `fxNoMirror` on an object that must not be reflected.
 - `looks.js` holds the light, wetness, rain, fog and grade of each arena. Tune a stage here. Menus use the same entry, toned down by `menuLook()`.
 
-Every scene opens dry. `FightScene` starts the rain from round 2 (`RAIN_FROM_ROUND`), in both looks; the drops build up over two seconds and the ground soaks more slowly. Menus stay dry. An arena marked `indoors` in `looks.js` only shows rain through its `rainRect`.
+Every scene opens dry. `FightScene` starts the rain from round 2 (`RAIN_FROM_ROUND`), in both looks; the drops build up over two seconds and the ground soaks more slowly. Menus stay dry. An arena marked `indoors` in `looks.js` only shows rain through its `rainRect`. The plain look draws the same rain as particles, from the same `looks.js` entry (`plainRain()`).
 
 Painted plates have no material data, so theirs is estimated from the painting: they mainly pick up lamplight and keep the light they were painted with.
 

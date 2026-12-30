@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bakeDrawnSurface, distanceField, packNormals, METAL_CODE } from '../src/render/relief.js';
 import { buildPalette, materialOf, MATERIALS } from '../src/render/materials.js';
-import { LOOKS, menuLook } from '../src/render/looks.js';
+import { LOOKS, menuLook, plainRain } from '../src/render/looks.js';
 import { darken, lighten } from '../src/art/vector/kit.js';
 import { vectorWarriorIds, getVectorSurface } from '../src/art/vector/index.js';
 import { stageIds, getStage, FOREGROUND_SURFACE } from '../src/art/stage/index.js';
@@ -76,6 +76,22 @@ test('every arena has its own look, and menus reuse it without a doorway or sun'
       assert.ok(LOOKS[id].rainRect, `${id}: rain needs an opening to be seen through`);
       assert.equal(LOOKS[id].wet, 0, `${id}: no rain, no puddles`);
     }
+  }
+});
+
+test('the plain look rains wherever the shader look does, and only outdoors', () => {
+  for (const id of stageIds()) {
+    const look = LOOKS[id];
+    const layers = plainRain(look);
+    assert.equal(layers.length > 0, look.rain > 0, id);
+    for (const { near, every, color, clip } of layers) {
+      assert.ok(every > 0 && color > 0 && color <= 0xffffff, id);
+      if (look.indoors) {
+        assert.equal(near, false, `${id}: rain in the room`);
+        assert.deepEqual(clip, look.rainRect);
+      }
+    }
+    assert.deepEqual(plainRain(menuLook(id)), [], `${id}: menus stay dry`);
   }
 });
 

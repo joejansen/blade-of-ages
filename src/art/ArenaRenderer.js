@@ -8,7 +8,7 @@ import {
 } from './stage/index.js';
 import { getSetpieces, drawSetpiece, SETPIECE_SURFACE } from './stage/setpieces.js';
 import { StageFX } from '../render/StageFX.js';
-import { getLook } from '../render/looks.js';
+import { getLook, plainRain } from '../render/looks.js';
 import { fx } from '../render/fxState.js';
 import { PBR } from '../render/pipelines.js';
 import { attachDrawnSurface, attachPlateSurface } from '../render/surfaces.js';
@@ -44,7 +44,8 @@ const FG_RIM = { y: -2.5, alpha: 0.6 };
 //   light     — colour of the floor light pool under the fighters
 //   fog       — colour of low drifting fog bands (null = none)
 //   shafts    — colour of light shafts from above (null = none)
-//   back/fore — particle layers behind / in front of the fighters
+//   back/fore — particle layers behind / in front of the fighters (rain
+//               comes from the arena's look, render/looks.js)
 //   lightning — occasional sky flash
 const MOODS = {
   castle: {
@@ -68,8 +69,8 @@ const MOODS = {
     light: 0x9fc6e8,
     fog: 0x8fa6b8,
     shafts: null,
-    back: [{ type: 'rain', color: 0xbcd6ea }],
-    fore: [{ type: 'rain', color: 0xd8e8f5, big: true }, { type: 'spray', color: 0xe0f0ff }],
+    back: [],
+    fore: [{ type: 'spray', color: 0xe0f0ff }],
     lightning: true,
   },
   colosseum: {
@@ -102,7 +103,7 @@ const MOODS = {
     fog: 0x7d93a8,
     shafts: null,
     back: [{ type: 'fireflies', color: 0xffc070 }],
-    fore: [{ type: 'rain', color: 0xc8dcea }],
+    fore: [],
   },
   savanna: {
     grade: { saturation: -0.42, brightness: 0.72, contrast: 0.2, tint: [1.16, 0.98, 0.82] },
@@ -215,6 +216,7 @@ export class ArenaRenderer {
     this.createFloor();
     this.mood.back.forEach(p => this.createParticles(p, false));
     this.mood.fore.forEach(p => this.createParticles(p, true));
+    this.createPlainRain();
 
     // Special-move dim sits between the arena and the fighters.
     this.dim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH * 2, GAME_HEIGHT * 2, 0x050404, 1)
@@ -379,18 +381,31 @@ export class ArenaRenderer {
     const preset = PARTICLES[type];
     if (!preset) return;
     const config = preset(color, big);
-    const emitter = this.scene.add.particles(0, 0, config.texture, {
-      ...config.emitter,
-      // Rain waits for setRain; everything else is already under way.
-      ...(type === 'rain' ? { emitting: false } : { advance: 6000 }),
-    });
+    const emitter = this.scene.add.particles(0, 0, config.texture, { ...config.emitter, advance: 6000 });
     emitter.setDepth(foreground ? 25 : 3);
     if (foreground) emitter.setScrollFactor(1.18);
-    if (type === 'rain') {
+    this.displayObjects.push(emitter);
+  }
+
+  // The shader's rain as particles. It waits for setRain and follows the
+  // stage's rain level (update). Beyond a doorway it belongs to the painted
+  // background, so it and the opening it is cut to scroll with that plate.
+  createPlainRain() {
+    for (const { near, color, every, clip } of plainRain(this.stage.look)) {
+      const { texture, emitter: config } = PARTICLES.rain(color, near);
+      const emitter = this.scene.add.particles(0, 0, texture, { ...config, frequency: every, emitting: false })
+        .setDepth(near ? 25 : 3).setAlpha(0).setScrollFactor(near ? 1.18 : clip ? BG_PARALLAX : 1);
+      if (clip) {
+        const [x0, y0, x1, y1] = clip;
+        const opening = this.scene.make.graphics({}, false).setScrollFactor(BG_PARALLAX)
+          .fillStyle(0xffffff).fillRect(x0, y0, x1 - x0, y1 - y0);
+        emitter.setMask(opening.createGeometryMask());
+        this.displayObjects.push(opening);
+      }
       this.plainObjects.push(emitter);
       this.rainEmitters.push(emitter);
+      this.displayObjects.push(emitter);
     }
-    this.displayObjects.push(emitter);
   }
 
   update(time, delta, focusX = GAME_WIDTH / 2) {
@@ -406,6 +421,12 @@ export class ArenaRenderer {
         if (band.x > GAME_WIDTH + 600) band.x = -600;
         if (band.x < -600) band.x = GAME_WIDTH + 600;
       }
+    }
+
+    const { rainLevel } = this.stage;
+    for (const emitter of this.rainEmitters) {
+      emitter.setAlpha(rainLevel);
+      if (emitter.emitting !== rainLevel > 0) emitter[rainLevel > 0 ? 'start' : 'stop']();
     }
 
     if (this.flashRect) {
@@ -438,14 +459,8 @@ export class ArenaRenderer {
     };
   }
 
-  // Rain in both looks: the shader's, and the plain look's particles.
-  setRain(raining) {
-    this.stage.setRain(raining);
-    for (const emitter of this.rainEmitters) {
-      if (raining) emitter.start();
-      else emitter.stop();
-    }
-  }
+  // Rain in both looks: the plain one's particles follow the stage's level.
+  setRain(raining) { this.stage.setRain(raining); }
 
   // 0 = the arena's mood grade, 1 = fully drained to monochrome.
   setDrain(k) {
@@ -610,7 +625,6 @@ const PARTICLES = {
       scaleX: big ? 1.5 : 1,
       alpha: { min: big ? 0.25 : 0.2, max: big ? 0.4 : 0.45 },
       tint: color,
-      frequency: big ? 40 : 8,
       blendMode: 'ADD',
     },
   }),
