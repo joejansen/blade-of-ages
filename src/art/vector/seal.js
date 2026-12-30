@@ -353,6 +353,14 @@ function weapon(length) {
 export default {
   id: 'seal',
   mood: { shadow: 0.55, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    polymer: [BLACK, RUBBER, POLYMER, GREY, GREY_HI, GLOVE],
+    cloth: [NYLON, OLIVE, SHIRT, TROUSER, BALACLAVA, MUD],
+    steel: [STEEL, STEEL_HI],
+    blood: [BLOOD],
+    glow: [NVG, NVG_DIM],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

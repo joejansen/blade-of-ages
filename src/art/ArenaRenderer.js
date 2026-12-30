@@ -4,8 +4,14 @@ import { drawArena } from './arenas.js';
 import { bakeGrade } from '../ui/theme.js';
 import {
   getStage, buildForegroundTexture, BG_PARALLAX, FG_PARALLAX, FEATHER, FG_BOX,
-  midgroundCoverage, backgroundDrainAlpha, DRAIN_STRIP,
+  midgroundCoverage, backgroundDrainAlpha, DRAIN_STRIP, drawForegroundTexture, FOREGROUND_SURFACE,
 } from './stage/index.js';
+import { getSetpieces, drawSetpiece, SETPIECE_SURFACE } from './stage/setpieces.js';
+import { StageFX } from '../render/StageFX.js';
+import { getLook, plainRain } from '../render/looks.js';
+import { fx } from '../render/fxState.js';
+import { PBR } from '../render/pipelines.js';
+import { attachDrawnSurface, attachPlateSurface } from '../render/surfaces.js';
 
 // Depth bands (fighters are 12-13.6, hit sparks 19-21, front fog 24).
 const DEPTH = {
@@ -13,7 +19,18 @@ const DEPTH = {
   // the KO drain is an exact crossfade (stage/index.js backgroundDrainAlpha).
   background: 0, midground: 0.1, backgroundDrain: 0.2, midgroundDrain: 0.3,
   foregroundRim: 17.9, foreground: 18, foregroundDrain: 18.1,
+  // The wet floor lies under everything that stands on it; the far fog and
+  // rain hang between the set pieces and the fighters, the near ones in front.
+  floor: 4.5, setpiece: 4.6, flame: 4.7, atmosphereBack: 7, atmosphereFront: 22,
 };
+// How each layer takes the shader light: normal strength, specular strength,
+// share of the painted light kept, drain. The plates were painted lit, so
+// they keep most of it and mainly pick up the lamps.
+const PLATE_MATERIAL = [0.9, 0.25, 0.86, 0];
+const PROP_MATERIAL = [1, 1, 0.1, 0];
+// Foreground props are big on screen: full relief and sheen would bury their
+// colour under sky-grey highlights.
+const FOREGROUND_MATERIAL = [0.45, 0.3, 0.3, 0];
 // The foreground is nearest the camera and outside the fight's light, so it
 // reads as near-silhouette; a rim of the stage's light picks out its top
 // edges, as the fighters' rim light does theirs.
@@ -27,7 +44,8 @@ const FG_RIM = { y: -2.5, alpha: 0.6 };
 //   light     — colour of the floor light pool under the fighters
 //   fog       — colour of low drifting fog bands (null = none)
 //   shafts    — colour of light shafts from above (null = none)
-//   back/fore — particle layers behind / in front of the fighters
+//   back/fore — particle layers behind / in front of the fighters (rain
+//               comes from the arena's look, render/looks.js)
 //   lightning — occasional sky flash
 const MOODS = {
   castle: {
@@ -51,8 +69,8 @@ const MOODS = {
     light: 0x9fc6e8,
     fog: 0x8fa6b8,
     shafts: null,
-    back: [{ type: 'rain', color: 0xbcd6ea }],
-    fore: [{ type: 'rain', color: 0xd8e8f5, big: true }, { type: 'spray', color: 0xe0f0ff }],
+    back: [],
+    fore: [{ type: 'spray', color: 0xe0f0ff }],
     lightning: true,
   },
   colosseum: {
@@ -85,7 +103,7 @@ const MOODS = {
     fog: 0x7d93a8,
     shafts: null,
     back: [{ type: 'fireflies', color: 0xffc070 }],
-    fore: [{ type: 'rain', color: 0xc8dcea }],
+    fore: [],
   },
   savanna: {
     grade: { saturation: -0.42, brightness: 0.72, contrast: 0.2, tint: [1.16, 0.98, 0.82] },
@@ -114,6 +132,11 @@ const MOODS = {
 };
 
 const DEFAULT_MOOD = MOODS.castle;
+
+const SETPIECE_PLAIN_TINT = 0x8c8a92;
+
+// Plates whose bright warm paint is fire or lamplight, not sky.
+const PAINTED_FIRE = new Set(['dock', 'temple']);
 
 export class ArenaRenderer {
   constructor(scene, arenaId) {
@@ -167,16 +190,33 @@ export class ArenaRenderer {
       const midgroundDrain = plate(this.bakedKeys[3], DEPTH.midgroundDrain, 1).setAlpha(0);
       this.drainLayers.push(midgroundDrain);
       this.displayObjects.push(this.background, ...this.backgroundDrain, this.midground, midgroundDrain);
+      attachPlateSurface(scene, [this.bakedKeys[0], this.bakedKeys[2]], textureKey, { fires: PAINTED_FIRE.has(arenaId) });
+      this.lit = [this.background, this.midground];
+      for (const image of this.lit) image.fxMaterial = PLATE_MATERIAL;
     } else {
+      this.lit = [];
       this.displayObjects.push(drawArena(scene, arenaId, { includeFloor: false }));
     }
 
+    this.stage = new StageFX(scene, {
+      look: getLook(arenaId),
+      horizon: getStage(arenaId).horizon,
+      plateKey: hasTexture ? this.bakedKeys[0] : null,
+      parallax: BG_PARALLAX,
+      depth: { floor: DEPTH.floor, back: DEPTH.atmosphereBack, front: DEPTH.atmosphereFront },
+    });
+    // Flat stand-ins for what the shaders do; shown only in the plain look.
+    this.plainObjects = [];
+    this.rainEmitters = [];
+
     this.createForeground();
+    this.createSetpieces();
     this.createShafts();
     this.createFog();
     this.createFloor();
     this.mood.back.forEach(p => this.createParticles(p, false));
     this.mood.fore.forEach(p => this.createParticles(p, true));
+    this.createPlainRain();
 
     // Special-move dim sits between the arena and the fighters.
     this.dim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH * 2, GAME_HEIGHT * 2, 0x050404, 1)
@@ -188,6 +228,60 @@ export class ArenaRenderer {
         .setDepth(7).setAlpha(0).setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD);
       this.displayObjects.push(this.flashRect);
       this.nextLightning = 3000 + Math.random() * 4000;
+    }
+
+    this.unwatchFx = fx.watch((on) => {
+      for (const image of this.lit) {
+        if (on) image.setPipeline(PBR);
+        else image.resetPipeline();
+      }
+      for (const object of this.plainObjects) object.setVisible(!on);
+      // Unlit, the lamp posts take the plate's level instead of full colour.
+      for (const piece of this.setpieces) piece.setTint(on ? 0xffffff : SETPIECE_PLAIN_TINT);
+    });
+  }
+
+  // Braziers, lanterns and torches at the back of the floor: drawn props with
+  // a flame, a light in the stage's rig, and a twin only the reflection
+  // camera sees. The twin is lowered so that, mirrored about the fighters'
+  // ground line, its reflection starts at this piece's own base.
+  createSetpieces() {
+    const { scene } = this;
+    this.setpieces = [];
+    this.setpieceMaterial = [...PROP_MATERIAL];
+    for (const piece of getSetpieces(this.arenaId)) {
+      const key = `setpiece_${piece.kind}`;
+      const [x0, y0, x1, y1] = piece.box;
+      if (!scene.textures.exists(key)) {
+        const draw = (ctx) => { ctx.translate(-x0, -y0); drawSetpiece(ctx, piece.kind); };
+        const tex = scene.textures.createCanvas(key, x1 - x0, y1 - y0);
+        draw(tex.getContext());
+        tex.refresh();
+        attachDrawnSurface(scene, key, draw, { surface: SETPIECE_SURFACE, unit: 2, fallback: 'wood' });
+      }
+      const { lamp } = piece;
+      const place = (dy, mirrorOnly) => {
+        const image = scene.add.image(piece.x + x0, piece.y + y0 + dy, key).setOrigin(0, 0).setDepth(DEPTH.setpiece);
+        image.fxMaterial = this.setpieceMaterial;
+        this.lit.push(image);
+        const parts = [image];
+        if (lamp.flame) {
+          const fire = scene.add.particles(piece.x + (lamp.x ?? 0), piece.y + lamp.y + dy + 6, 'fx_soft', flameConfig(lamp.flame));
+          parts.push(fire.setDepth(DEPTH.flame));
+        }
+        for (const part of parts) {
+          part[mirrorOnly ? 'fxMirrorOnly' : 'fxNoMirror'] = true;
+          if (mirrorOnly) scene.cameras.main.ignore(part);
+        }
+        this.displayObjects.push(...parts);
+        return parts;
+      };
+      const parts = place(0, false);
+      if (this.stage.mirrorCamera) place(2 * (GROUND_Y - piece.y), true);
+      const x = piece.x + (lamp.x ?? 0);
+      const y = piece.y + lamp.y;
+      this.stage.addLight({ x, y: y - 14 * lamp.flame, color: lamp.color, flicker: lamp.flicker, radius: 400, intensity: (lamp.flame ? 1.25 : 1.15) * (lamp.power ?? 1) });
+      this.setpieces.push(parts[0]);
     }
   }
 
@@ -202,8 +296,12 @@ export class ArenaRenderer {
       saturation: -1, brightness: g.brightness * FG_BRIGHTNESS * 0.75, contrast: g.contrast + 0.2, tint: [1, 1, 1],
     });
     this.bakedKeys = [...(this.bakedKeys || []), key, fight, drained];
-    const layer = (k, depth, dy = 0) => this.scene.add.image(FG_BOX[0], FG_BOX[1] + dy, k).setOrigin(0, 0)
-      .setDepth(depth).setScrollFactor(FG_PARALLAX);
+    const layer = (k, depth, dy = 0) => {
+      const image = this.scene.add.image(FG_BOX[0], FG_BOX[1] + dy, k).setOrigin(0, 0)
+        .setDepth(depth).setScrollFactor(FG_PARALLAX);
+      image.fxNoMirror = true; // it stands nearer than the reflecting floor
+      return image;
+    };
     // The canvas renderer ignores tint fills; there the rim would be a
     // full-colour copy of the props, so it is left out.
     if (this.scene.renderer.type === Phaser.WEBGL) {
@@ -211,6 +309,9 @@ export class ArenaRenderer {
       this.displayObjects.push(this.foregroundRim);
     }
     this.foreground = layer(fight, DEPTH.foreground);
+    this.foreground.fxMaterial = FOREGROUND_MATERIAL;
+    attachDrawnSurface(this.scene, fight, ctx => drawForegroundTexture(ctx, this.arenaId), { surface: FOREGROUND_SURFACE, unit: 5, fallback: 'stone' });
+    this.lit.push(this.foreground);
     this.foregroundDrain = layer(drained, DEPTH.foregroundDrain).setAlpha(0);
     // The procedural fallback arena has no drained copy, so the props only
     // drain when the plate does.
@@ -236,6 +337,7 @@ export class ArenaRenderer {
         ease: 'Sine.easeInOut',
       });
       this.shafts.push(shaft);
+      this.plainObjects.push(shaft);
       this.displayObjects.push(shaft);
     }
   }
@@ -252,6 +354,7 @@ export class ArenaRenderer {
         .setAlpha(i < 3 ? 0.28 : 0.14);
       band.driftSpeed = (i % 2 === 0 ? 1 : -1) * (8 + i * 4);
       this.fogBands.push(band);
+      this.plainObjects.push(band);
       this.displayObjects.push(band);
     }
   }
@@ -278,13 +381,31 @@ export class ArenaRenderer {
     const preset = PARTICLES[type];
     if (!preset) return;
     const config = preset(color, big);
-    const emitter = this.scene.add.particles(0, 0, config.texture, {
-      ...config.emitter,
-      advance: 6000,
-    });
+    const emitter = this.scene.add.particles(0, 0, config.texture, { ...config.emitter, advance: 6000 });
     emitter.setDepth(foreground ? 25 : 3);
     if (foreground) emitter.setScrollFactor(1.18);
     this.displayObjects.push(emitter);
+  }
+
+  // The shader's rain as particles. It waits for setRain and follows the
+  // stage's rain level (update). Beyond a doorway it belongs to the painted
+  // background, so it and the opening it is cut to scroll with that plate.
+  createPlainRain() {
+    for (const { near, color, every, clip } of plainRain(this.stage.look)) {
+      const { texture, emitter: config } = PARTICLES.rain(color, near);
+      const emitter = this.scene.add.particles(0, 0, texture, { ...config, frequency: every, emitting: false })
+        .setDepth(near ? 25 : 3).setAlpha(0).setScrollFactor(near ? 1.18 : clip ? BG_PARALLAX : 1);
+      if (clip) {
+        const [x0, y0, x1, y1] = clip;
+        const opening = this.scene.make.graphics({}, false).setScrollFactor(BG_PARALLAX)
+          .fillStyle(0xffffff).fillRect(x0, y0, x1 - x0, y1 - y0);
+        emitter.setMask(opening.createGeometryMask());
+        this.displayObjects.push(opening);
+      }
+      this.plainObjects.push(emitter);
+      this.rainEmitters.push(emitter);
+      this.displayObjects.push(emitter);
+    }
   }
 
   update(time, delta, focusX = GAME_WIDTH / 2) {
@@ -302,10 +423,18 @@ export class ArenaRenderer {
       }
     }
 
+    const { rainLevel } = this.stage;
+    for (const emitter of this.rainEmitters) {
+      emitter.setAlpha(rainLevel);
+      if (emitter.emitting !== rainLevel > 0) emitter[rainLevel > 0 ? 'start' : 'stop']();
+    }
+
     if (this.flashRect) {
       this.nextLightning -= delta;
       if (this.nextLightning <= 0) {
         this.nextLightning = 5000 + Math.random() * 7000;
+        // The bolt lights the deck from high up, for as long as the sky does.
+        this.stage.flash(focusX - 260 + Math.random() * 520, 60, 0xcfe0ff, { radius: 1100, intensity: 5, duration: 520, z: 420 });
         this.scene.tweens.chain({
           targets: this.flashRect,
           tweens: [
@@ -330,11 +459,16 @@ export class ArenaRenderer {
     };
   }
 
+  // Rain in both looks: the plain one's particles follow the stage's level.
+  setRain(raining) { this.stage.setRain(raining); }
+
   // 0 = the arena's mood grade, 1 = fully drained to monochrome.
   setDrain(k) {
     for (const layer of this.drainLayers) layer.setAlpha(k);
     for (const strip of this.backgroundDrain || []) strip.setAlpha(backgroundDrainAlpha(k, strip.coverage));
     this.drain = k;
+    this.stage.drain = k;
+    this.setpieceMaterial[3] = k;
     this.updateForegroundRim();
   }
 
@@ -368,6 +502,8 @@ export class ArenaRenderer {
   }
 
   destroy() {
+    this.unwatchFx();
+    this.stage.destroy();
     for (const object of this.displayObjects) {
       object?.destroy?.();
     }
@@ -394,6 +530,24 @@ function bakeMidground(scene, srcKey, outKey, horizon) {
   ctx.globalCompositeOperation = 'source-over';
   tex.refresh();
   return outKey;
+}
+
+// A fire: hot core at the base, cooling to red as it rises and narrows.
+function flameConfig(size) {
+  return {
+    x: { min: -20 * size, max: 20 * size },
+    lifespan: { min: 320, max: 720 },
+    speedY: { min: -150 * size, max: -70 * size },
+    speedX: { min: -14, max: 14 },
+    accelerationX: { min: -40, max: 40 },
+    scaleX: { start: 0.5 * size, end: 0.06 },
+    scaleY: { start: 0.8 * size, end: 0.34 },
+    alpha: { start: 0.42, end: 0 },
+    color: [0xffd488, 0xff9a34, 0xf05414, 0x7a1806],
+    frequency: 26,
+    blendMode: 'ADD',
+    advance: 1200,
+  };
 }
 
 // Particle presets. Every emitter spans the full arena and pre-warms so the
@@ -471,7 +625,6 @@ const PARTICLES = {
       scaleX: big ? 1.5 : 1,
       alpha: { min: big ? 0.25 : 0.2, max: big ? 0.4 : 0.45 },
       tint: color,
-      frequency: big ? 40 : 8,
       blendMode: 'ADD',
     },
   }),

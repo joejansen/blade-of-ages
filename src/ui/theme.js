@@ -3,6 +3,8 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../config/constants.js';
 import { SoundManager } from '../audio/SoundManager.js';
 import { gamepads } from '../input/gamepads.js';
 import { bindMenuInput } from '../input/menuInput.js';
+import { StageFX } from '../render/StageFX.js';
+import { menuLook } from '../render/looks.js';
 
 // Visual language: "ink and blood". Near-black ground, bone-white type,
 // a single crimson accent for violence/selection, muted gold for honours.
@@ -160,8 +162,22 @@ export function addVignetteOverlay(scene, alpha = 0.85) {
     .setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setScrollFactor(0).setDepth(899).setAlpha(alpha);
 }
 
+// Fog, rain, grading and lighting for a menu, from the arena behind it. With
+// `groundY` the menu gets a dark wet floor that mirrors its Showcases.
+export function addMenuStage(scene, arenaId, groundY) {
+  return new StageFX(scene, {
+    look: menuLook(arenaId),
+    groundY,
+    horizon: groundY === undefined ? undefined : groundY - 60,
+    plateKey: groundY === undefined ? null : 'fx_ink',
+    mirror: 'marked',
+    depth: { floor: 3.5, back: 3 },
+  });
+}
+
 // Full-bleed graded arena backdrop with a slow push-in, letterbox fade and
-// optional ember drift. `setArena` crossfades to another arena.
+// optional ember drift. `setArena` crossfades to another arena. `groundY`
+// marks the floor its Showcases stand on.
 export class Backdrop {
   constructor(scene, arenaId, opts = {}) {
     this.scene = scene;
@@ -184,6 +200,7 @@ export class Backdrop {
     }
     addGrain(scene);
     addVignetteOverlay(scene, opts.vignette ?? 0.85);
+    this.stage = addMenuStage(scene, arenaId, opts.groundY);
   }
 
   #makeImage(arenaId) {
@@ -209,6 +226,7 @@ export class Backdrop {
   setArena(arenaId) {
     if (arenaId === this.arenaId) return;
     this.arenaId = arenaId;
+    this.stage.setLook(menuLook(arenaId));
     const prev = this.current;
     const next = this.#makeImage(arenaId);
     this.current = next;

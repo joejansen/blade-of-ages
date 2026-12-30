@@ -416,6 +416,20 @@ const shield = {
 export default {
   id: 'viking',
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    hair: [BEARD],
+    mail: [MAIL, MAIL_HI],
+    iron: [IRON, IRON_HI],
+    steel: [STEEL],
+    fur: [FUR, FUR_DARK],
+    leather: [LEATHER, LEATHER_DARK, RAWHIDE],
+    cloth: [TUNIC, WOOL, WRAP],
+    wood: [WOOD, PAINT_RED, PAINT_PALE],
+    bone: [BONE],
+    blood: [BLOOD],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head, shield },
   weapon,
 };

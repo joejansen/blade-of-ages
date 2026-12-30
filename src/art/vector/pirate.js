@@ -353,6 +353,19 @@ function weapon(length) {
 export default {
   id: 'pirate',
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    hair: [BEARD],
+    cloth: [COAT, COAT_DARK, SHIRT, SASH, BREECHES, HAT],
+    gold: [TRIM, BRASS, BRASS_HI],
+    leather: [BOOT, LEATHER, LEATHER_DARK],
+    wood: [WOOD],
+    iron: [IRON, IRON_HI],
+    steel: [STEEL],
+    blood: [BLOOD],
+    glow: [EMBER],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head },
   weapon,
 };

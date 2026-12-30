@@ -1,4 +1,4 @@
-import { INK, darken, lighten, smooth, hard, stroke, form, glow } from '../vector/kit.js';
+import { INK, darken, lighten, smooth, hard, stroke, form, disc, glow } from '../vector/kit.js';
 
 // Foreground props for the fight stages, drawn with the fighters' ink-and-cel
 // kit but in screen pixels (the fighters draw at ~2 px per rig unit, and the
@@ -24,6 +24,40 @@ export function rng(seed) {
 const rad = deg => deg * Math.PI / 180;
 // Point `d` along a direction leaning `angle` degrees off vertical.
 const along = (x, y, angle, d) => [x + Math.sin(rad(angle)) * d, y - Math.cos(rad(angle)) * d];
+
+// Moss, grit and wear that settle on a surface. Each is a scatter of small
+// drawn marks inside the box (x0, y0)-(x1, y1).
+function moss(ctx, r, x0, x1, y, amount, color = '#5d7038') {
+  for (let i = 0; i < amount; i++) {
+    const cx = x0 + r() * (x1 - x0);
+    const cy = y + r() * r() * 16;
+    const s = 3 + r() * 7;
+    smooth(ctx, [[cx - s, cy + 2], [cx - s * 0.4, cy - s * 0.5], [cx + s * 0.6, cy - s * 0.4], [cx + s, cy + 2], [cx + s * 0.2, cy + s * (0.5 + r())]],
+      r() > 0.4 ? color : lighten(color, 0.16), { line: 0.9, light: [1.2, -1.2] });
+  }
+}
+
+function pits(ctx, r, x0, y0, x1, y1, amount, color) {
+  for (let i = 0; i < amount; i++) {
+    const cx = x0 + r() * (x1 - x0);
+    const cy = y0 + r() * (y1 - y0);
+    stroke(ctx, [[cx, cy], [cx + 1.5 + r() * 3, cy + r() * 2]], 0.8 + r() * 0.8, color, false);
+  }
+}
+
+// Wood grain: long wavering lines with the odd knot.
+function grain(ctx, r, x0, y0, x1, y1, rows, color) {
+  for (let i = 1; i <= rows; i++) {
+    const y = y0 + ((y1 - y0) * (i - 0.5 + (r() - 0.5) * 0.5)) / rows;
+    const a = x0 + r() * (x1 - x0) * 0.3;
+    const b = x1 - r() * (x1 - x0) * 0.3;
+    stroke(ctx, [[a, y], [a + (b - a) * 0.35, y + (r() - 0.5) * 2.4], [a + (b - a) * 0.7, y + (r() - 0.5) * 2.4], [b, y]], 0.8, color);
+  }
+}
+
+function nail(ctx, x, y, r = 1.8, iron = '#7b7f86') {
+  disc(ctx, x, y, r, iron, { line: 0.9, light: [0.6, -0.6] });
+}
 
 // A faceted boulder: an angular outline from base to base, sunk a little
 // into the ground, split into a lit plane (toward the light, up and to the
@@ -58,6 +92,15 @@ export function rock(ctx, { x, y, w, h, color, seed = 1 }) {
     const cy = y - h * (0.2 + r() * 0.4);
     stroke(ctx, [[cx, cy], [cx + (r() - 0.5) * w * 0.2, cy + h * 0.14], [cx + (r() - 0.5) * w * 0.16, cy + h * 0.3]], 1.4, darken(color, 0.4), false);
   }
+  // Chipped facets down the lit plane, pitting, and moss in the lee of the top.
+  for (let i = 0; i < Math.round(h / 34); i++) {
+    const cx = inner[0] + r() * w * 0.26;
+    const cy = inner[1] + h * (0.16 + r() * 0.55);
+    const s = 6 + r() * w * 0.05;
+    hard(ctx, [[cx - s, cy], [cx + s * 0.4, cy - s * 0.7], [cx + s, cy + s * 0.4], [cx - s * 0.2, cy + s * 0.9]], lighten(color, 0.1), { line: 1, light: [1, -1] });
+  }
+  pits(ctx, r, x - w * 0.34, y - h * 0.55, x + w * 0.34, y - 6, Math.round(w / 22), darken(color, 0.42));
+  moss(ctx, r, x - w * 0.3, x + w * 0.05, y - h * 0.5, Math.round(w / 26));
 }
 
 // A spear driven into the ground, leaning `angle` degrees.
@@ -113,7 +156,13 @@ export function barrel(ctx, { x, y, w = 70, h = 96, wood = '#7a5232', iron = '#4
     const hy = top + h * t;
     const hw = w * (0.44 + Math.sin(Math.PI * t) * 0.06);
     hard(ctx, [[x - hw, hy - 4], [x + hw, hy - 4], [x + hw, hy + 4], [x - hw, hy + 4]], iron, { line: 1.6 });
+    for (const k of [-0.7, 0, 0.7]) nail(ctx, x + hw * k, hy);
   }
+  const r = rng(Math.round(x + h));
+  for (const k of [-0.36, -0.12, 0.12, 0.36]) {
+    stroke(ctx, [[x + w * k, top + h * 0.24], [x + w * k * 1.12 + (r() - 0.5) * 2, y - h * 0.5], [x + w * k, y - h * 0.22]], 0.8, darken(wood, 0.62));
+  }
+  disc(ctx, x + w * 0.1, y - h * 0.46, 4, darken(wood, 0.45), { line: 1.2 });
   form(ctx, c => c.ellipse(x, top + 1, w * 0.4, 6, 0, 0, Math.PI * 2), darken(wood, 0.8), { line: 1.6 });
 }
 
@@ -126,6 +175,12 @@ export function crate(ctx, { x, y, w = 90, h = 80, wood = '#8a6a40' }) {
   hard(ctx, [[x0, y - h], [x1, y - h], [x1, y - h + 9], [x0, y - h + 9]], edge, { line: 1.6 });
   hard(ctx, [[x0, y - 5], [x1, y - 5], [x1, y + 4], [x0, y + 4]], edge, { line: 1.6 });
   hard(ctx, [[x0 + 4, y - 5], [x0 + 14, y - 5], [x1 - 4, y - h + 9], [x1 - 14, y - h + 9]], edge, { line: 1.6 });
+  const r = rng(Math.round(x * 3 + h));
+  for (let k = 0; k < 4; k++) grain(ctx, r, x0 + 6, y - h * (k + 1) / 4 + 3, x1 - 6, y - h * k / 4 - 3, 2, darken(wood, 0.66));
+  for (const nx of [x0 + 6, x0 + w * 0.34, x0 + w * 0.67, x1 - 6]) {
+    nail(ctx, nx, y - h + 4.5);
+    nail(ctx, nx, y - 0.5);
+  }
 }
 
 // An upright post: dock bollard, rail post, lantern pole, deck bitt.
@@ -134,6 +189,11 @@ export function post(ctx, { x, y, w = 26, h = 120, color = '#6a4a2c', cap = true
   smooth(ctx, [[x - w / 2, y + 6], [x - w / 2, top + w * 0.3], [x - w * 0.3, top], [x + w * 0.3, top], [x + w / 2, top + w * 0.3], [x + w / 2, y + 6]], color, { ...INKED, light: LIGHT_PX });
   stroke(ctx, [[x - w * 0.15, top + 10], [x - w * 0.12, y - 6]], 1.1, darken(color, 0.55), false);
   if (cap) hard(ctx, [[x - w * 0.62, top + 12], [x + w * 0.62, top + 12], [x + w * 0.62, top + 20], [x - w * 0.62, top + 20]], darken(color, 0.8), { line: 1.6 });
+  const r = rng(Math.round(x + w));
+  for (let i = 0; i < 3; i++) {
+    const gx = x + (r() - 0.5) * w * 0.6;
+    stroke(ctx, [[gx, top + 26 + r() * 10], [gx + (r() - 0.5) * 3, y - h * 0.4], [gx, y - 4 - r() * 12]], 0.8, darken(color, 0.6));
+  }
 }
 
 // A horizontal beam between two x positions (railings, gunwales, steps).
@@ -143,6 +203,8 @@ export function beam(ctx, { x0, x1, y, h = 18, color = '#6a4a2c', seed = 1 }) {
   for (let x = x0 + 40 + r() * 30; x < x1 - 20; x += 70 + r() * 60) {
     stroke(ctx, [[x, y - h + 4], [x + 18, y - h * 0.4]], 1, darken(color, 0.55), false);
   }
+  for (let x = x0 + 10; x < x1; x += 190) grain(ctx, r, x, y - h + 5, Math.min(x1, x + 186), y - 4, Math.max(1, Math.round(h / 22)), darken(color, 0.64));
+  if (h > 20) for (let x = x0 + 60; x < x1; x += 188) { nail(ctx, x, y - h + 9, 2.4); nail(ctx, x + 12, y - h + 9, 2.4); }
 }
 
 // A coil of rope lying on the ground.
@@ -165,6 +227,14 @@ export function column(ctx, { x, y, w = 70, h = 240, stone = '#b8a888', seed = 1
   hard(ctx, [[x - w / 2, y - 22], ...jag, [x + w / 2, y - 22]], stone, { ...INKED, light: LIGHT_PX });
   for (let k = -2; k <= 2; k++) stroke(ctx, [[x + k * w * 0.16, top + 22], [x + k * w * 0.16, y - 26]], 1.3, darken(stone, 0.62), false);
   hard(ctx, [[x - w / 2 - 10, y - 22], [x + w / 2 + 10, y - 22], [x + w / 2 + 14, y + 6], [x - w / 2 - 14, y + 6]], darken(stone, 0.88), { line: 1.8 });
+  // Chips out of the flutes, a fallen edge at the foot, moss on the plinth.
+  for (let i = 0; i < 3; i++) {
+    const cx = x + (Math.floor(r() * 5) - 2) * w * 0.16;
+    const cy = top + 40 + r() * (h - 90);
+    hard(ctx, [[cx - 4, cy - 5], [cx + 4, cy - 3], [cx + 5, cy + 6], [cx - 2, cy + 8]], darken(stone, 0.7), { line: 1, light: [-1, 1] });
+  }
+  pits(ctx, r, x - w * 0.45, top + 30, x + w * 0.45, y - 26, 7, darken(stone, 0.55));
+  moss(ctx, r, x - w * 0.55, x + w * 0.5, y - 24, 9);
 }
 
 // A cut stone block: dressed masonry courses, or (carved) one band of
@@ -196,6 +266,10 @@ export function block(ctx, { x, y, w = 120, h = 70, stone = '#8a8a70', seed = 1,
     stroke(ctx, [[cx, cy], [cx + 6 + r() * 6, cy + 2 + r() * 4]], 1.1, darken(stone, 0.45), false);
   }
   stroke(ctx, [[x0 + 10, y - h + 5], [x1 - 12, y - h + 3]], 1.4, lighten(stone, 0.25), false);
+  pits(ctx, r, x0 + 8, y - h + 10, x1 - 8, y - 4, Math.round(w / 14), darken(stone, 0.55));
+  // A corner knocked off, and moss creeping over the top edge.
+  hard(ctx, [[x1 - 20 - r() * 8, y - h - 1], [x1 - 3, y - h - 1], [x1 - 1, y - h + 12 + r() * 8], [x1 - 10, y - h + 8]], darken(stone, 0.72), { line: 1.2, light: [-1.4, 1.4] });
+  moss(ctx, r, x0 + 6, x0 + w * 0.6, y - h + 3, Math.round(w / 13));
 }
 
 // Broad leaves fanned from one root (jungle fronds, agave, banana).
@@ -279,4 +353,12 @@ export function lip(ctx, { x0, x1, top, bottom, color, seed = 1, roll = 10 }) {
     const y = top + 6 + r() * 24;
     smooth(ctx, [[x - 6, y + 3], [x - 4, y - 3], [x + 4, y - 4], [x + 7, y + 2]], lighten(color, 0.12), { line: 1.2, light: [1, -1] });
   }
+  // Half-buried stones, and sprigs along the brow.
+  for (let x = x0 + 50; x < x1 - 30; x += 90 + r() * 110) {
+    const y = top + 14 + r() * 26;
+    const s = 10 + r() * 16;
+    hard(ctx, [[x - s, y + s * 0.4], [x - s * 0.7, y - s * 0.35], [x + s * 0.1, y - s * 0.6], [x + s * 0.8, y - s * 0.25], [x + s, y + s * 0.4]], lighten(color, 0.2), { line: 1.5, light: [1.6, -1.6] });
+    stroke(ctx, [[x - s * 0.1, y - s * 0.5], [x + s * 0.1, y], [x - s * 0.1, y + s * 0.3]], 1, darken(color, 0.6), false);
+  }
+  pits(ctx, r, x0, top + 14, x1 - 6, Math.min(bottom, top + 80), 60, darken(color, 0.55));
 }

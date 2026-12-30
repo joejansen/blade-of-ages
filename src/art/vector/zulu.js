@@ -293,6 +293,18 @@ const shield = {
 export default {
   id: 'zulu',
   mood: { shadow: 0.52, light: [2.2, -1.5] },
+  // What each colour is made of (src/render/materials.js).
+  surface: {
+    skin: [SKIN],
+    hair: [HAIR, FEATHER],
+    leather: [HIDE, CALF, SHIELD_DARK, SHIELD_PALE],
+    fur: [LEOPARD, SPOT, FUR, FUR_DARK, TUFT],
+    lacquer: [BEAD, BEAD_RED],
+    bone: [CLAW],
+    wood: [WOOD],
+    steel: [IRON, IRON_HI],
+    blood: [BLOOD],
+  },
   parts: { torso, upper_arm: upperArm, lower_arm: lowerArm, upper_leg: upperLeg, lower_leg: lowerLeg, foot, head, shield },
   weapon,
 };

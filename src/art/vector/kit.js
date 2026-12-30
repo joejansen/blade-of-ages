@@ -29,15 +29,24 @@ const clamp8 = v => Math.max(0, Math.min(255, Math.round(v)));
 const toRgb = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const toHex = rgb => `#${rgb.map(v => clamp8(v).toString(16).padStart(2, '0')).join('')}`;
 
+// Which colour a mixed shade came from, so a shadow tone can be traced back
+// to its material (src/render/materials.js).
+const origins = new Map();
+export const originOf = color => origins.get(color);
+const derived = (from, to) => {
+  if (from !== to) origins.set(to, from);
+  return to;
+};
+
 // k < 1 darkens (and cools slightly, so shadows do not go muddy).
 export function darken(color, k = 0.7) {
   const [r, g, b] = toRgb(color);
-  return toHex([r * k * 0.97, g * k * 0.95, b * k * 1.04]);
+  return derived(color, toHex([r * k * 0.97, g * k * 0.95, b * k * 1.04]));
 }
 
 export function lighten(color, k = 0.35) {
   const [r, g, b] = toRgb(color);
-  return toHex([r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k]);
+  return derived(color, toHex([r + (255 - r) * k, g + (255 - g) * k, b + (255 - b) * k]));
 }
 
 // Smooth curve through points (Catmull-Rom as cubic Béziers).

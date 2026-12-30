@@ -5,7 +5,7 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../config/constants.js';
 import { getWarriorById } from '../config/warriors.js';
 import {
   PALETTE, HEX, PLAYER_COLORS, PLAYER_HEX, displayText, bodyText, gradeImage,
-  addGrain, addVignetteOverlay, transitionTo, fadeIn,
+  addGrain, addVignetteOverlay, addMenuStage, transitionTo, fadeIn,
 } from '../ui/theme.js';
 import { Showcase } from '../ui/Showcase.js';
 import { ARENAS } from './ArenaSelectScene.js';
@@ -31,6 +31,7 @@ export class VersusScene extends Phaser.Scene {
     const arena = ARENAS.find(a => a.id === this.matchData.arena);
 
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, PALETTE.ink);
+    addMenuStage(this, this.matchData.arena, GAME_HEIGHT - 44);
 
     const halves = [
       [{ x: 0, y: 0 }, { x: SEAM_TOP, y: 0 }, { x: SEAM_BOTTOM, y: GAME_HEIGHT }, { x: 0, y: GAME_HEIGHT }],
@@ -52,6 +53,7 @@ export class VersusScene extends Phaser.Scene {
       this.tweens.add({ targets: bg, x: { from: GAME_WIDTH / 2 + side * 220, to: GAME_WIDTH / 2 + side * 40 }, duration: HOLD_MS + 600, ease: 'Cubic.easeOut' });
 
       const x = p === 0 ? 330 : GAME_WIDTH - 330;
+      this.stageFX.addLight({ x: x + side * 190, y: GAME_HEIGHT - 330, z: 60, color: PLAYER_COLORS[p], radius: 560, intensity: 1.8 });
       const pool = this.add.image(x, GAME_HEIGHT - 44, 'fx_soft').setDepth(4)
         .setScale(9, 2).setTint(PLAYER_COLORS[p]).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
       const sc = new Showcase(this, w[p], x + side * 320, GAME_HEIGHT - 44, {

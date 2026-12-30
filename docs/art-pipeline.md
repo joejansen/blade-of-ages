@@ -25,6 +25,22 @@ A weapon is pinned at the centre of the fist (`HEROIC_RIG.grip` past the wrist) 
 
 Place foreground props inside the frame the fight camera actually shows (about x 90–1190, down to y ≈ 690 at its usual zoom). In the middle lane (`LANE`) a prop may rise only to just above the fighters' soles; tall props go at the edges. `tests/stage.test.js` enforces both rules.
 
+Standing lights (braziers, lanterns, torches, floodlights) are drawn at the back edge of the fight floor from `src/art/stage/setpieces.js`. Each kind declares its box and its lamp; `PLACES` puts them in arenas. Keep them behind the fighters and off the start marks (`tests/render.test.js` checks this).
+
+## Lighting and post effects
+
+`src/render/` lights the 2D art with WebGL shaders. It is a layer on top of the drawings: F2 turns it off and on, `?fx=0` / `?fx=1` sets it for one load, and the canvas renderer or a browser without the needed WebGL extension gets the plain look automatically.
+
+- `relief.js` turns ink-and-cel art into surface data. Ink lines become grooves, the cells between them are rounded, and the slope becomes a normal map. Pure functions, tested in node.
+- `materials.js` says what colours are made of. Every warrior exports `surface: { steel: [...], leather: [...] }` listing its palette colours; `darken()`/`lighten()` variants follow their source colour. The same draw function is run again to paint metal and roughness instead of colour, so nothing is authored twice. A new palette colour that is not listed is treated as cloth.
+- `pipelines.js` and `shaders/` hold the lighting shader, the wet floor, fog and rain, and the bloom and grading pass.
+- `StageFX.js` is the per-scene controller (`scene.stageFX`): lights, `flash()` for hits and specials, the mirrored camera behind the floor reflections, and the grade. Set `fxNoMirror` on an object that must not be reflected.
+- `looks.js` holds the light, wetness, rain, fog and grade of each arena. Tune a stage here. Menus use the same entry, toned down by `menuLook()`.
+
+Every scene opens dry. `FightScene` starts the rain from round 2 (`RAIN_FROM_ROUND`), in both looks; the drops build up over two seconds and the ground soaks more slowly. Menus stay dry. An arena marked `indoors` in `looks.js` only shows rain through its `rainRect`. The plain look draws the same rain as particles, from the same `looks.js` entry (`plainRain()`).
+
+Painted plates have no material data, so theirs is estimated from the painting: they mainly pick up lamplight and keep the light they were painted with.
+
 ## Goal
 
 Ship fighters that feel coherent, readable, and alive in motion.

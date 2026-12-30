@@ -32,7 +32,10 @@ export class ResultScene extends Phaser.Scene {
     new Backdrop(this, matchData.arenaId || 'castle', {
       grade: { saturation: -0.9, brightness: 0.4, contrast: 0.25 },
       emberColor: PLAYER_COLORS[winner],
+      groundY: GAME_HEIGHT - 70,
     });
+    this.stageFX.addLight({ x: 130, y: GAME_HEIGHT - 360, z: 70, color: PLAYER_COLORS[winner], radius: 560, intensity: 1.5 });
+    this.stageFX.addLight({ x: 480, y: GAME_HEIGHT - 420, z: 90, color: PALETTE.gold, radius: 520, intensity: 1.2 });
 
     // The champion, posed.
     const showX = 300;
