@@ -95,9 +95,12 @@ export class AssetWarriorRenderer {
     // Fighters drawn in code ship a foot of their own (PNG puppets reuse the
     // bottom of the shin art) and may carry something in the off hand.
     this.ownFoot = Boolean(this.rig.foot);
-    const slots = { ...SLOT_TO_SPRITE };
-    if (this.ownFoot) Object.assign(slots, { front_foot: 'foot', back_foot: 'foot' });
-    if (this.rig.shield) slots.back_shield = 'shield';
+    // options.fxOnly: the body is drawn elsewhere (the 3D stage); this
+    // renderer only supplies the weapon trail and the special aura.
+    this.fxOnly = Boolean(options.fxOnly);
+    const slots = this.fxOnly ? {} : { ...SLOT_TO_SPRITE };
+    if (this.ownFoot && !this.fxOnly) Object.assign(slots, { front_foot: 'foot', back_foot: 'foot' });
+    if (this.rig.shield && !this.fxOnly) slots.back_shield = 'shield';
     this.slotSprite = slots;
 
     for (const [slot, spriteName] of Object.entries(slots)) {
@@ -244,8 +247,14 @@ export class AssetWarriorRenderer {
     }
 
     this.#drawShadow(x, baseY);
+    this.renderFx(x, baseY, dir, pose, specialRatio, geom);
+  }
+
+  // The aura and the weapon trail alone. `weapon` is the solved weapon
+  // geometry (rigGeometry.js), in the scene's world coordinates.
+  renderFx(x, baseY, dir, pose, specialRatio, weapon) {
     this.#drawAura(x, baseY, pose, specialRatio);
-    this.#drawTrail(geom, dir, pose);
+    this.#drawTrail(weapon, dir, pose);
   }
 
   #drawShadow(x, baseY) {

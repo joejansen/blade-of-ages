@@ -459,6 +459,9 @@ export class ArenaRenderer {
     };
   }
 
+  // A burst of light at a point in the fight (hits, parries, specials).
+  flash(x, y, color, options) { this.stage.flash(x, y, color, options); }
+
   // Rain in both looks: the plain one's particles follow the stage's level.
   setRain(raining) { this.stage.setRain(raining); }
 

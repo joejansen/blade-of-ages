@@ -8,6 +8,7 @@ import { SoundManager, SOUND_KEYS } from '../audio/SoundManager.js';
 import { installPipelines } from '../render/pipelines.js';
 import { attachDrawnSurface } from '../render/surfaces.js';
 import { fx } from '../render/fxState.js';
+import { view3d } from '../render3d/mode.js';
 
 const WARRIORS = ['knight', 'samurai', 'viking', 'gladiator', 'mongol',
                    'spartan', 'pirate', 'zulu', 'conquistador', 'seal'];
@@ -100,6 +101,12 @@ export class BootScene extends Phaser.Scene {
 
     this.generateFxTextures();
 
+    // The 3D fight layer, when asked for, is fetched before any scene runs.
+    if (view3d.enabled) view3d.load().then(() => this.enterGame());
+    else this.enterGame();
+  }
+
+  enterGame() {
     // Dev-only deep link for iterating on a screen: ?scene=Fight&w1=knight…
     if (import.meta.env.DEV) {
       const params = new URLSearchParams(window.location.search);
