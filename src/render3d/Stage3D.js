@@ -232,6 +232,8 @@ export class Stage3D {
     this.scene.traverse((object) => {
       // A light owns its shadow map.
       if (object.isLight) object.dispose();
+      // ...and an instanced mesh the buffer of its instances.
+      if (object.isInstancedMesh) object.dispose();
       object.geometry?.dispose();
       for (const m of [].concat(object.material ?? [])) {
         for (const value of Object.values(m)) if (value?.isTexture) value.dispose();

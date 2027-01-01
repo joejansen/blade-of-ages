@@ -43,7 +43,7 @@ Painted plates have no material data, so theirs is estimated from the painting: 
 
 ## 3D fight layer (off by default)
 
-Open the game with `?3d=1` and fights are drawn by `src/render3d/` (three.js) instead of the puppets and plates. Menus, the HUD, combat, AI, input and sound are unchanged, and without the flag three.js is never downloaded. See `docs/screenshots/fight-3d-spike.png` (a fight in the rain), `fight-3d-roster.png` and `fight-3d-faces.png`.
+Open the game with `?3d=1` and fights are drawn by `src/render3d/` (three.js) instead of the puppets and plates. Menus, the HUD, combat, AI, input and sound are unchanged, and without the flag three.js is never downloaded. Where the layer cannot load, or the browser has no WebGL 2, the game falls back to the 2D look (`mode.js`). See `docs/screenshots/fight-3d-spike.png` (a fight in the rain), `fight-3d-roster.png` and `fight-3d-faces.png`.
 
 Everything is built in code: there are no model or texture files.
 

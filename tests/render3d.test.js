@@ -6,6 +6,14 @@ import { sampleAnimationPose } from '../src/fighters/animationClips.js';
 import { computeRigGeometry } from '../src/fighters/rigGeometry.js';
 import { fightCamera, projectToFightPlane, toStage } from '../src/render3d/fightCamera.js';
 import { poseTo3D } from '../src/render3d/pose3d.js';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
+import { view3d } from '../src/render3d/mode.js';
+import { retire, releaseRetired } from '../src/render3d/retire.js';
+import { Piece, body } from '../src/render3d/warriors/forms.js';
+import { detail, setWounds, soak } from '../src/render3d/warriors/detail.js';
 
 const near = (a, b, message, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${message}: ${a} != ${b}`);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -87,3 +95,143 @@ for (const [id, profile] of Object.entries(FIGHTER_PROFILES)) {
     }
   });
 }
+
+// --- The layer is opt-in -----------------------------------------------------
+
+test('the game never loads three.js unless the 3D layer is asked for', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+  const seen = new Set();
+  const packages = new Set();
+  const walk = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    // Static imports only: `import x from '…'`, `import '…'`, `export … from '…'`.
+    const source = readFileSync(file, 'utf8');
+    for (const [, spec] of source.matchAll(/^\s*(?:import|export)\b[^'"()]*?['"]([^'"]+)['"]/gm)) {
+      if (spec.startsWith('.')) walk(resolve(dirname(file), spec));
+      else packages.add(spec.split('/')[0]);
+    }
+  };
+  walk(resolve(root, 'main.js'));
+  assert.ok(seen.has(resolve(root, 'render3d/mode.js')), 'the switch itself is part of the game');
+  assert.ok(packages.has('phaser'), 'the walk follows imports');
+  assert.ok(!packages.has('three'), 'three.js is only reached through a dynamic import');
+  assert.deepEqual([...seen].filter(f => f.includes('/render3d/')).map(f => f.slice(root.length + 1)), ['render3d/mode.js']);
+});
+
+test('the 3D layer is off, and stays unloaded, when the page does not ask for it', async () => {
+  assert.equal(view3d.enabled, false);
+  assert.equal(view3d.ready, false);
+  await view3d.load();
+  assert.equal(view3d.module, null);
+  assert.equal(view3d.ready, false);
+});
+
+// --- Fight to fight ----------------------------------------------------------
+
+test('retired materials are kept until released, then disposed once', () => {
+  const disposed = [];
+  const materials = ['a', 'b', 'c'].map(name => ({ dispose: () => disposed.push(name) }));
+  materials.forEach(retire);
+  assert.deepEqual(disposed, [], 'nothing is let go while the next fight is still building');
+  releaseRetired();
+  assert.deepEqual(disposed, ['a', 'b', 'c']);
+  releaseRetired();
+  assert.deepEqual(disposed, ['a', 'b', 'c'], 'a second release has nothing left to dispose');
+});
+
+// --- The body ----------------------------------------------------------------
+
+const BODY = ['torso', 'head', ...['front', 'back'].flatMap(s => ['UpperArm', 'Forearm', 'Thigh', 'Shin', 'Foot'].map(n => s + n))];
+
+function figure(profile) {
+  const { rig } = profile;
+  const nominal = { torso: rig.torso, UpperArm: rig.upperArm, Forearm: rig.forearm, Thigh: rig.thigh, Shin: rig.shin };
+  const pieces = Object.fromEntries(BODY.map(name => [name, new Piece(nominal[name.replace(/^(front|back)/, '')] ?? 1)]));
+  const plain = () => new THREE.MeshStandardMaterial();
+  body(pieces, { torso: plain(), arm: plain(), hand: plain(), leg: plain(), foot: plain() });
+  for (const name of BODY) pieces[name].seal();
+  return pieces;
+}
+
+test('a body is sound geometry, with skin over each elbow and knee', () => {
+  const pieces = figure(FIGHTER_PROFILES.knight);
+  const sleeves = [];
+  for (const name of BODY) pieces[name].group.traverse((object) => {
+    if (!object.isMesh) return;
+    for (const [key, attribute] of Object.entries(object.geometry.attributes)) {
+      assert.ok(attribute.array.every(Number.isFinite), `${name} ${key} is finite`);
+    }
+    if (object.isSkinnedMesh) sleeves.push([name, object]);
+  });
+  // A sleeve hangs from the upper piece of its joint.
+  assert.deepEqual(sleeves.map(([name]) => name).sort(), ['backThigh', 'backUpperArm', 'frontThigh', 'frontUpperArm']);
+  for (const [name, mesh] of sleeves) {
+    const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
+    let upper = 0;
+    let lower = 0;
+    for (let i = 0; i < position.count; i++) {
+      assert.deepEqual([skinIndex.getX(i), skinIndex.getY(i)], [0, 1]);
+      near(skinWeight.getX(i) + skinWeight.getY(i), 1, `${name} sleeve weights`);
+      assert.equal(skinWeight.getZ(i) + skinWeight.getW(i), 0);
+      upper = Math.max(upper, skinWeight.getX(i));
+      lower = Math.max(lower, skinWeight.getY(i));
+    }
+    // Its ends belong wholly to one piece or the other, or a seam would show.
+    near(upper, 1, `${name} sleeve ends on the upper piece`, 1e-3);
+    near(lower, 1, `${name} sleeve ends on the lower piece`, 1e-3);
+  }
+});
+
+test('a sleeve stays on its joint however the limb is posed', () => {
+  const profile = FIGHTER_PROFILES.knight;
+  const pieces = figure(profile);
+  const unit = 2;
+  for (const dir of [1, -1]) for (const state of ['idle', 'walk', 'heavyAttack', 'crouch', 'knockdown']) for (let t = 0; t <= 900; t += 150) {
+    const pose = sampleAnimationPose(state, t, profile, { facingRight: dir > 0, verticalVelocity: 0 });
+    const frames = poseTo3D(computeRigGeometry(pose, profile, 200, GROUND_Y, dir, unit), dir, unit, 13);
+    for (const name of BODY) pieces[name].place(frames[name], unit);
+    for (const [upper, lower] of [['frontUpperArm', 'frontForearm'], ['backUpperArm', 'backForearm'], ['frontThigh', 'frontShin'], ['backThigh', 'backShin']]) {
+      const mesh = pieces[upper].group.children.find(child => child.isSkinnedMesh);
+      const [byUpper, byLower] = mesh.skeleton.bones.map((bone, i) => new THREE.Vector3(0, -pieces[upper].nominal, 0)
+        .applyMatrix4(mesh.skeleton.boneInverses[i]).applyMatrix4(bone.matrix));
+      // The joint, carried by either bone, is the one point in space...
+      assert.ok(byUpper.distanceTo(byLower) < 1e-3, `${state} ${upper}: the joint is ${byUpper.distanceTo(byLower)} apart`);
+      // ...and it is where the lower piece begins.
+      assert.ok(byLower.distanceTo(new THREE.Vector3(...frames[lower].o)) < 1e-3, `${state} ${lower} begins at the joint`);
+    }
+  }
+});
+
+// --- Wear --------------------------------------------------------------------
+
+test('fresh blood follows lost health, on the materials that take it', () => {
+  const armour = detail(new THREE.MeshStandardMaterial(), { wounds: 0.8 });
+  const glass = detail(new THREE.MeshStandardMaterial());
+  const plain = new THREE.MeshStandardMaterial();
+  for (const [lost, shown] of [[0, 0], [0.5, 0.4], [1, 0.8]]) {
+    setWounds([armour, glass, plain], lost);
+    near(armour.userData.wear.uniforms.uWear2.value.w, shown, `wounds at ${lost} lost`);
+    assert.equal(glass.userData.wear.uniforms.uWear2.value.w, 0);
+  }
+});
+
+test('the wear shader finds every place it patches in three.js', () => {
+  const material = detail(new THREE.MeshStandardMaterial(), { fray: {}, fuzz: { comb: 100 } });
+  const standard = THREE.ShaderLib.standard;
+  const shader = { uniforms: {}, vertexShader: standard.vertexShader, fragmentShader: standard.fragmentShader };
+  // A patch that finds no anchor changes nothing and says nothing.
+  const patches = [];
+  for (const stage of ['vertexShader', 'fragmentShader']) {
+    const original = shader[stage];
+    shader[stage] = { replace(anchor, text) { patches.push([stage, anchor, original.includes(anchor), text.includes(anchor)]); return this; } };
+  }
+  material.onBeforeCompile(shader);
+  assert.equal(patches.length, 6);
+  for (const [stage, anchor, found, kept] of patches) {
+    assert.ok(found, `${stage} still has ${anchor}`);
+    assert.ok(kept, `${anchor} is kept by its patch`);
+  }
+  for (const name of ['uWear', 'uWear2', 'uWet', 'uFray', 'uFuzz', 'uComb']) assert.ok(shader.uniforms[name], `${name} is supplied`);
+  assert.equal(shader.uniforms.uWet, soak, 'every fighter material shares the one wetness');
+});
