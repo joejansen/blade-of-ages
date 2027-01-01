@@ -120,7 +120,7 @@ export const GRADE = {
       c *= mix(vec3(1.0), vec3(0.93, 0.98, 1.05), uRain);
       c = max(c, 0.0) * 0.975 + 0.012;
       vec2 p = vUv - 0.5;
-      c *= mix(1.0 - uVignette, 1.0, smoothstep(0.85, 0.25, length(p * vec2(1.0, 0.82))));
+      c *= mix(1.0 - uVignette, 1.0, 1.0 - smoothstep(0.25, 0.85, length(p * vec2(1.0, 0.82))));
       c += (hash(vUv * vec2(1280.0, 720.0) + fract(uTime * 7.0) * 311.0) - 0.5) * 0.028;
       gl_FragColor = vec4(c, 1.0);
     }`,

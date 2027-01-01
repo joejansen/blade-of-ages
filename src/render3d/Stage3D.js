@@ -8,7 +8,7 @@ import { AirPass, GRADE, MIRROR_FRAGMENT, MIRROR_UNIFORMS, NOISE } from './atmos
 import { GAME_WIDTH, GAME_HEIGHT, GROUND_Y } from '../config/constants.js';
 import { fightCamera, viewOf } from './fightCamera.js';
 import { buildStage } from './stages/index.js';
-import { LIGHT_UNIT } from './units.js';
+import { FLASH_REACH, LIGHT_UNIT } from './units.js';
 import { soak } from './warriors/detail.js';
 import { releaseRetired, retire } from './retire.js';
 
@@ -51,7 +51,7 @@ export class Stage3D {
 
     this.flashes = [];
     for (let i = 0; i < FLASH_LIGHTS; i++) {
-      const light = new THREE.PointLight(0xffffff, 0, 900, 2);
+      const light = new THREE.PointLight(0xffffff, 0, 380 * FLASH_REACH, 2);
       this.scene.add(light);
       this.flashes.push({ light, peak: 0, life: 0, duration: 1 });
     }
@@ -159,9 +159,12 @@ export class Stage3D {
   }
 
   // A burst of light at a point on the fight plane (Phaser coordinates).
-  flash(x, y, color, { intensity = 2.5, duration = 220, z = 70 } = {}) {
+  // Takes what StageFX.flash takes: a light hit and a special do not reach
+  // equally far.
+  flash(x, y, color, { radius = 380, intensity = 2.5, duration = 220, z = 70 } = {}) {
     const slot = this.flashes.reduce((a, b) => (a.life <= b.life ? a : b));
     slot.light.position.set(x, GROUND_Y - y, z);
+    slot.light.distance = radius * FLASH_REACH;
     slot.light.color.set(color);
     slot.peak = intensity * LIGHT_UNIT * 0.55;
     slot.life = slot.duration = duration;

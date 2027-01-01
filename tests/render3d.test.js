@@ -6,12 +6,13 @@ import { sampleAnimationPose } from '../src/fighters/animationClips.js';
 import { computeRigGeometry } from '../src/fighters/rigGeometry.js';
 import { fightCamera, projectToFightPlane, toStage } from '../src/render3d/fightCamera.js';
 import { poseTo3D } from '../src/render3d/pose3d.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { view3d } from '../src/render3d/mode.js';
 import { retire, releaseRetired } from '../src/render3d/retire.js';
+import { Stage3D } from '../src/render3d/Stage3D.js';
 import { Piece, body } from '../src/render3d/warriors/forms.js';
 import { detail, setWounds, soak } from '../src/render3d/warriors/detail.js';
 
@@ -234,4 +235,41 @@ test('the wear shader finds every place it patches in three.js', () => {
   }
   for (const name of ['uWear', 'uWear2', 'uWet', 'uFray', 'uFuzz', 'uComb']) assert.ok(shader.uniforms[name], `${name} is supplied`);
   assert.equal(shader.uniforms.uWet, soak, 'every fighter material shares the one wetness');
+});
+
+// --- The stage ---------------------------------------------------------------
+
+test('a flash reaches as far as it was asked to, from the light that is free', () => {
+  const slot = life => ({ light: new THREE.PointLight(0xffffff, 0, 900, 2), peak: 0, life, duration: 1 });
+  const stage = { flashes: [slot(120), slot(0), slot(40)] };
+  const reach = (options) => {
+    Stage3D.prototype.flash.call(stage, 400, 500, 0xffc890, options);
+    const lit = stage.flashes.filter(f => f.life === (options.duration ?? 220));
+    assert.equal(lit.length, 1);
+    return lit[0].light.distance;
+  };
+  // What the game asks for: a light hit, a heavy one, a special.
+  const light = reach({ radius: 320, intensity: 0.8, duration: 170 });
+  assert.equal(stage.flashes[1].life, 170, 'the spent light is the one reused');
+  const heavy = reach({ radius: 460, intensity: 1.3, duration: 260 });
+  const special = reach({ radius: 560, intensity: 1.5, duration: 620 });
+  assert.ok(light < heavy && heavy < special, `reach follows radius: ${light}, ${heavy}, ${special}`);
+  near(special / light, 560 / 320, 'in proportion');
+  near(reach({ duration: 221 }), 900, 'a flash with no radius is the stock one');
+});
+
+test('no 3D shader hands smoothstep its edges the wrong way round', () => {
+  // GLSL leaves smoothstep(a, b, x) undefined when a >= b.
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../src/render3d');
+  const files = readdirSync(root, { recursive: true }).filter(f => f.endsWith('.js'));
+  assert.ok(files.length > 20);
+  let checked = 0;
+  for (const file of files) {
+    const source = readFileSync(resolve(root, file), 'utf8');
+    for (const [call, a, b] of source.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) {
+      checked++;
+      assert.ok(Number(a) < Number(b), `${file}: ${call}`);
+    }
+  }
+  assert.ok(checked > 10, 'the scan finds the shaders');
 });
