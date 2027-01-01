@@ -41,6 +41,35 @@ Every scene opens dry. `FightScene` starts the rain from round 2 (`RAIN_FROM_ROU
 
 Painted plates have no material data, so theirs is estimated from the painting: they mainly pick up lamplight and keep the light they were painted with.
 
+## 3D fight layer (off by default)
+
+Open the game with `?3d=1` and fights are drawn by `src/render3d/` (three.js) instead of the puppets and plates. Menus, the HUD, combat, AI, input and sound are unchanged, and without the flag three.js is never downloaded. See `docs/screenshots/fight-3d-spike.png` (a fight in the rain), `fight-3d-roster.png` and `fight-3d-faces.png`.
+
+Everything is built in code: there are no model or texture files.
+
+- `fightCamera.js` builds the 3D camera from the Phaser fight camera so the fight plane (z = 0) lands exactly where Phaser draws it. Hit sparks, weapon trails and the HUD are still Phaser's and line up without knowing about depth; everything off the plane gets real perspective.
+- `Stage3D.js` renders to its own canvas each frame and hands it to Phaser as the texture behind the fight. `Arena3D.js` gives it the same surface as `ArenaRenderer`.
+- `pose3d.js` turns the 2D rig solve into one 3D frame per body piece: the existing clips drive the 3D fighters, mirrored when they face left. It also gives a frame for a cloak (hung from the neck, trailing with movement) and for a shield (upright ahead of the off hand, as in the 2D game). An imported skinned model would take the same frames on its bones.
+- `warriors/forms.js` is the shared body: the trunk, limbs and head are lofted from anatomical sections (`FORMS`) and sculpted with the muscle and bone that show on each (`MUSCLE`). Costume is cut from the same sections with the same sculpting (`shell`), so armour and clothing fit what they cover. A fighter's geometry is merged to one mesh per piece and material.
+- Joints: pieces are rigid, so each elbow and knee is covered by a `sleeve()`, a short skinned mesh whose vertices follow the upper piece, the lower piece, or near the joint a share of both (`Piece.join`). Shoulders, hips and ankles are still rigid overlaps.
+- `warriors/<id>.js` dresses each of the ten warriors; `warriors/kit.js` holds weapons and shields, `warriors/materials.js` the materials.
+- `surfaces3d.js` generates the surfaces at load: height, colour, roughness and metalness baked to PBR maps (stone, steel, mail, lamellar, cloth, leather, wood, fur, hair, feather, skin), and painted maps for hides and shield faces. Scanned textures can replace any of them through the same maps.
+- Fighter detail:
+  - Heads (`head()` in `forms.js`): the skull is sculpted per warrior by `visage()` (jaw, chin, brow, cheekbones, nose, lips), with eyeballs, lids and ears. It returns the sculpt so hair and helmets fit the same head.
+  - Skin (`warriors/skin.js`): each face, torso and limb is painted at load with its own colour and relief: pores, wrinkles, brows, stubble, chest and arm hair, veins, scars (stitched or fresh), bruises and war paint.
+  - Hair, fur and feathers: `hair()`, `mane()`, `beard()` and `moustache()` are layered sheets of strands running root to tip (`fuzz` with `comb`), each layer with its own strands and a ragged cut-out end; pelts and horsehair crests are shell fur (`fuzz` without `comb`: tufts standing off the surface); `quill()` and `plume()` make feathers. Hair stops at the temple and beards at the cheek so the face reads in profile, and hair under a helm stops where the helm begins (`top`), or its strands come through it.
+  - Wear (`warriors/detail.js`): every fighter material carries a shader layer for scratches and dents, rust, dried blood, mud and dust (heaviest at the feet, set per piece by `DIRT` in `warriorModels.js`), sun fade, edge wear, and torn hems (`fray`). `materials.js` sets the defaults per kind of material; a warrior overrides them per item.
+  - Wounds: `Fighter.draw()` passes lost health to the renderer (`setWounds`) and fresh blood spreads over the fighter as it drops.
+  - Rain: `Stage3D.setWeather()` sets `soak` in `detail.js`; cloth, hide, hair and skin darken and everything turns glossy as the fighters get wet.
+- Fight start: painted skins are the slowest part of building a fighter, so `skinMaps()` keeps the last twelve (a rematch or a mirror match paints nothing). `retire.js` holds a finished fight's materials until the next fight has drawn a frame, so its shader programs are reused instead of compiled again. Measured on an Apple M3 Pro: the stall entering a fight is 240-350 ms (it was 410-550 ms without these, and about 650 ms before the relief-map loop in `reliefOf()` was tightened).
+- `atmosphere.js` is the air and the look:
+  - Reflections: the stage is rendered a second time from below the ground into a half-size target, and a floor marked `stage.reflective()` reads it back by glancing angle, smoothness and standing water. Puddles form when it rains.
+  - Volumetric fog: a pass over the depth buffer integrates mist that thins with height along each pixel's ray, and the light each fire scatters into the air, so figures stand dark against the glow.
+  - Grade: cool shadows against warm highlights, contrast, grain and a vignette; rain cools and desaturates it.
+- `stages/castle.js` is the one arena built so far; every other arena borrows it. A stage sets its air with `stage.setAir()` and its weather with `stage.setWeather()`.
+
+`tests/render3d.test.js` checks the camera match and that every clip of every warrior gives a rigid, connected, mirrored 3D pose.
+
 ## Goal
 
 Ship fighters that feel coherent, readable, and alive in motion.

@@ -19,6 +19,7 @@ import { sampleClip, clipDuration, clipSpeedFor, resolveClipName, blendPose } fr
 import { WarriorRenderer } from './WarriorRenderer.js';
 import { AssetWarriorRenderer } from './AssetWarriorRenderer.js';
 import { getFighterProfile } from '../config/fighterProfiles.js';
+import { view3d } from '../render3d/mode.js';
 
 const S = FIGHTER_SCALE;
 const BODY_W = 44 * S;
@@ -70,21 +71,30 @@ export class Fighter {
     this.sprite.body.setMaxVelocityY(1800);
     this.sprite.setData('fighter', this);
 
-    // Prefer the asset-driven sprite renderer; fall back to the vector
-    // renderer if any part texture is missing so development builds without
-    // the art pipeline output still render a fighter.
-    const assetRenderer = new AssetWarriorRenderer(scene, warriorConfig, {
-      depth: 12 + playerIndex,
-      shadowDepth: 9.5,
-      displayScale: S,
-      ambient: options.ambient,
-      rimColor: options.rimColor,
-    });
-    if (assetRenderer.isAvailable()) {
-      this.renderer = assetRenderer;
+    if (options.stage3d) {
+      // A 3D arena draws its own fighters (render3d/).
+      this.renderer = new view3d.module.ThreeWarriorRenderer(scene, warriorConfig, {
+        stage3d: options.stage3d,
+        depth: 12 + playerIndex,
+        displayScale: S,
+      });
     } else {
-      assetRenderer.destroy();
-      this.renderer = new WarriorRenderer(scene, warriorConfig, { displayScale: S });
+      // Prefer the asset-driven sprite renderer; fall back to the vector
+      // renderer if any part texture is missing so development builds without
+      // the art pipeline output still render a fighter.
+      const assetRenderer = new AssetWarriorRenderer(scene, warriorConfig, {
+        depth: 12 + playerIndex,
+        shadowDepth: 9.5,
+        displayScale: S,
+        ambient: options.ambient,
+        rimColor: options.rimColor,
+      });
+      if (assetRenderer.isAvailable()) {
+        this.renderer = assetRenderer;
+      } else {
+        assetRenderer.destroy();
+        this.renderer = new WarriorRenderer(scene, warriorConfig, { displayScale: S });
+      }
     }
 
     this.facingRight = facingRight;
@@ -574,6 +584,7 @@ export class Fighter {
   }
 
   draw() {
+    this.renderer.setWounds?.(1 - this.hp / this.maxHp);
     this.renderer.render(
       this.sprite.x,
       this.sprite.y,
